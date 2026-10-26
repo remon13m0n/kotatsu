@@ -35,7 +35,7 @@
 `characters/<name>.md` が、そのキャラクターのペルソナになる。起動するときは次のコマンドを使う。
 
 ```bash
-claude -n <name> --append-system-prompt-file characters/<name>.md --settings src-tauri/hooks.json
+claude -n <name> --append-system-prompt-file characters/<name>.md --settings '<hook 設定の JSON>'
 ```
 
 立ち絵は `characters/<name>_<state>.png` に置く（例: `mio_idle.png`）。
@@ -44,7 +44,7 @@ claude -n <name> --append-system-prompt-file characters/<name>.md --settings src
 |---|---|---|
 | idle | 起動直後 | 待機中 |
 | thinking | UserPromptSubmit / PostToolUse | 考え中… と経過秒数 |
-| talking | thinking 中に PTY 出力がある | 話し中 |
+| talking | 未実装（判定方法が未定。mock の「決めたいこと」） | 話し中 |
 | working | PreToolUse | 実行中のツール名と引数 |
 | waiting | Notification | 許可待ち（一覧で目立たせる） |
 | done | Stop | transcript の末尾の発言を吹き出しに出す。完了バッジはそのプロジェクトを選んだら消す |
@@ -63,12 +63,19 @@ export type CharacterStatus =
 
 ## 状態の受け取り方
 
-1. アプリは `localhost:<port>/hook` で HTTP サーバーを立てる（tiny_http）。
-2. 各 claude は、どのプロジェクトのものかを示す環境変数 `KOTATSU_PROJECT` と `KOTATSU_PORT` を付けて起動する。
-3. `hooks.json` の各 hook は、`curl localhost:$KOTATSU_PORT/hook` で hook の JSON を送る。
-4. 受け取った Rust 側は、状態を更新してフロントへ通知する。
+1. アプリは起動時に `127.0.0.1` の空いているポートで HTTP サーバーを立てる（tiny_http）。
+2. claude を起動するときに、hook 設定の JSON を組み立てて `--settings` に文字列で渡す。各 hook は `type: "http"` で、URL は `http://127.0.0.1:<port>/hook/<PTY の ID>`。
+3. 受け取った Rust 側は、URL の ID で送り元の claude を見分け、`status` イベントでフロントへ通知する。
 
-`--settings` で hook を注入するため、`~/.claude/settings.json` は書き換えない。
+hook 設定をファイルにしないのは、claude をプロジェクトのディレクトリで起動するため相対パスが解決できないから。`--settings` で注入するので、`~/.claude/settings.json` は書き換えない。
+
+| hook | 状態 | 使う入力 |
+|---|---|---|
+| UserPromptSubmit / PostToolUse | thinking | なし（受け取った時刻を `since` にする） |
+| PreToolUse | working | `tool_name` と、`tool_input` の `command` / `file_path` / `pattern` / `url` / `description` のうち最初にあるもの |
+| Notification（`permission_prompt` のみ） | waiting | なし |
+| Stop | done | `last_assistant_message` |
+| （PTY のプロセス終了） | dead | 終了コード |
 
 ## 技術スタック
 
@@ -107,7 +114,6 @@ src-tauri/
     pty.rs          PTY の起動・入出力・リサイズ
     hook_server.rs  hook を受ける HTTP サーバー
     git.rs          status / stage / commit
-  hooks.json
 ```
 
 ### 実装の順番

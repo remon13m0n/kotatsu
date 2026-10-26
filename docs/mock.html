@@ -402,7 +402,7 @@ a:hover { color: var(--link-hover); }
   <table>
     <thead><tr><th>状態</th><th>きっかけ</th><th>表示</th><th>立ち絵</th><th>モック</th></tr></thead>
     <tbody>
-      <tr><td>idle</td><td>起動直後</td><td>待機中</td><td>mio_idle.png</td><td>1（kotatsu）</td></tr><tr><td>thinking</td><td>UserPromptSubmit / PostToolUse</td><td>考え中… と、考え始めてからの経過秒数</td><td>mio_thinking.png</td><td>2（kotatsu）</td></tr><tr><td>talking</td><td>thinking 中に PTY 出力がある</td><td>話し中</td><td>mio_talking.png</td><td>2（workflow）</td></tr><tr><td>working</td><td>PreToolUse</td><td>実行中のツール名と引数（tool_input）。長い引数は末尾を省略する</td><td>mio_working.png</td><td>3（workflow）</td></tr><tr><td>waiting</td><td>Notification</td><td>許可待ち。一覧の行を attention 色の枠と背景で目立たせる</td><td>mio_waiting.png</td><td>1（workflow）</td></tr><tr><td>done</td><td>Stop</td><td>transcript 末尾の発言を吹き出しに出す。一覧の行に「完了」バッジを付け、そのプロジェクトを選んだら消す</td><td>mio_done.png</td><td>3（kotatsu）</td></tr><tr><td>dead</td><td>プロセス終了</td><td>一覧の行に「停止 (exit コード)」を error 色で出すだけ。再起動などの操作は持たない</td><td>mio_dead.png</td><td>4（kotatsu）</td></tr>
+      <tr><td>idle</td><td>起動直後</td><td>待機中</td><td>mio_idle.png</td><td>1（kotatsu）</td></tr><tr><td>thinking</td><td>UserPromptSubmit / PostToolUse</td><td>考え中… と、考え始めてからの経過秒数</td><td>mio_thinking.png</td><td>2（kotatsu）</td></tr><tr><td>talking</td><td>未定（決めたいこと参照）</td><td>話し中</td><td>mio_talking.png</td><td>2（workflow）</td></tr><tr><td>working</td><td>PreToolUse</td><td>実行中のツール名と引数（tool_input）。長い引数は末尾を省略する</td><td>mio_working.png</td><td>3（workflow）</td></tr><tr><td>waiting</td><td>Notification</td><td>許可待ち。一覧の行を attention 色の枠と背景で目立たせる</td><td>mio_waiting.png</td><td>1（workflow）</td></tr><tr><td>done</td><td>Stop</td><td>transcript 末尾の発言を吹き出しに出す。一覧の行に「完了」バッジを付け、そのプロジェクトを選んだら消す</td><td>mio_done.png</td><td>3（kotatsu）</td></tr><tr><td>dead</td><td>プロセス終了</td><td>一覧の行に「停止 (exit コード)」を error 色で出すだけ。再起動などの操作は持たない</td><td>mio_dead.png</td><td>4（kotatsu）</td></tr>
     </tbody>
   </table>
   <ul style="margin-top: 16px">
@@ -420,6 +420,7 @@ a:hover { color: var(--link-hover); }
     <thead><tr><th>論点</th><th>モックでの仮置き</th><th>決める人</th></tr></thead>
     <tbody>
       <tr><td>waiting のときに、一覧の強調に加えて macOS の通知も出すか</td><td>一覧の強調のみ</td><td class="owner">オーナー</td></tr>
+      <tr><td>talking（話し中）をどう判定するか。「thinking 中に PTY 出力がある」では、claude が考え中にもスピナーを描き続けるため常に talking になってしまう</td><td>モック 2 で話し中を表示。実装では未対応</td><td class="owner">オーナー</td></tr>
       <tr><td>最上部のバーに何を出すか</td><td>選択中のプロジェクトの色・名前・ブランチ</td><td class="owner">オーナー</td></tr>
       <tr><td>保留: dead から再起動する手段。エラーで止まることが実際に問題になったら取り組む</td><td>操作なし</td><td class="owner">オーナー</td></tr>
       <tr><td>保留: ターミナルから <code>open -a Kotatsu &lt;dir&gt;</code> でプロジェクトを開けるようにするか。「+ プロジェクトを開く」で足りなくなったら取り組む</td><td>モック対象外</td><td class="owner">オーナー</td></tr>
