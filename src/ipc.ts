@@ -19,7 +19,7 @@ function spawner(
   };
 }
 
-export const ptySpawn = spawner("pty_spawn");
+export const ptySpawn = (dir: string) => spawner("pty_spawn", { dir });
 export const ptySpawnClaude = (dir: string) => spawner("pty_spawn_claude", { dir });
 
 export const ptyWrite = (id: PtyId, data: string) =>

@@ -74,12 +74,15 @@ fn spawn(
 #[tauri::command]
 pub fn pty_spawn(
     ptys: State<'_, Ptys>,
+    dir: String,
     cols: u16,
     rows: u16,
     on_data: Channel,
 ) -> Result<u32, String> {
     let id = ptys.next_id.fetch_add(1, Ordering::Relaxed);
-    spawn(&ptys, id, CommandBuilder::new_default_prog(), cols, rows, on_data, |_| {})?;
+    let mut cmd = CommandBuilder::new_default_prog();
+    cmd.cwd(dir);
+    spawn(&ptys, id, cmd, cols, rows, on_data, |_| {})?;
     Ok(id)
 }
 

@@ -1,8 +1,9 @@
 import { useEffect, useState } from "react";
 import { open } from "@tauri-apps/plugin-dialog";
 import { Portrait } from "./components/Portrait";
+import { ShellPanel } from "./components/ShellPanel";
 import { Sidebar, type GroupView } from "./components/Sidebar";
-import { Terminal } from "./components/Terminal";
+import { isPanelToggle, Terminal } from "./components/Terminal";
 import { onStatus, ptySpawnClaude } from "./ipc";
 import type { CharacterStatus, Project, PtyId, Session } from "./types";
 import "./App.css";
@@ -29,6 +30,11 @@ function App() {
   // 選択中に見た状態を覚えておき、それと違う done が来たら未読にする
   const [seen, setSeen] = useState<Record<PtyId, CharacterStatus>>({});
 
+  const [shells, setShells] = useState<Session[]>([]);
+  const [activeShell, setActiveShell] = useState<Record<string, number>>({});
+  const [panelOpen, setPanelOpen] = useState(true);
+  const [panelFocused, setPanelFocused] = useState(false);
+
   useEffect(() => {
     const unlisten = onStatus(({ id, status }) => {
       setStatuses((prev) => ({ ...prev, [id]: status }));
@@ -38,6 +44,16 @@ function App() {
       unlisten.then((stop) => stop());
     };
   }, []);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (!isPanelToggle(e)) return;
+      e.preventDefault();
+      togglePanel();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  });
 
   const selectedSession = sessions.find((s) => s.key === selected);
   const selectedProject = projects.find((p) => p.dir === selectedSession?.dir);
@@ -49,11 +65,35 @@ function App() {
     }
   }, [selectedId, selectedStatus]);
 
+  function togglePanel() {
+    setPanelOpen(!panelOpen);
+    setPanelFocused(!panelOpen);
+  }
+
+  function selectSession(key: number) {
+    setSelected(key);
+    setPanelFocused(false);
+  }
+
   function addSession(dir: string) {
     const key = nextKey++;
     const n = sessions.filter((s) => s.dir === dir).length + 1;
     setSessions((prev) => [...prev, { key, dir, n }]);
-    setSelected(key);
+    selectSession(key);
+  }
+
+  function addShell(dir: string) {
+    const key = nextKey++;
+    const n = shells.filter((s) => s.dir === dir).length + 1;
+    setShells((prev) => [...prev, { key, dir, n }]);
+    setActiveShell((prev) => ({ ...prev, [dir]: key }));
+  }
+
+  function selectShell(key: number) {
+    const shell = shells.find((s) => s.key === key);
+    if (!shell) return;
+    setActiveShell((prev) => ({ ...prev, [shell.dir]: key }));
+    setPanelFocused(true);
   }
 
   async function openProject() {
@@ -61,12 +101,13 @@ function App() {
     if (!dir) return;
     const existing = sessions.find((s) => s.dir === dir);
     if (existing) {
-      setSelected(existing.key);
+      selectSession(existing.key);
       return;
     }
     const name = dir.split("/").filter(Boolean).pop() ?? dir;
     setProjects((prev) => [...prev, { dir, name, color: prev.length % GROUP_COLORS }]);
     addSession(dir);
+    addShell(dir);
   }
 
   const groups: GroupView[] = projects.map((p) => ({
@@ -86,7 +127,7 @@ function App() {
       <Sidebar
         groups={groups}
         selected={selected}
-        onSelect={setSelected}
+        onSelect={selectSession}
         onAdd={addSession}
         onOpen={openProject}
       >
@@ -99,16 +140,35 @@ function App() {
         )}
       </Sidebar>
       <main className="main">
-        {projects.length === 0 && <p className="empty">「+ プロジェクトを開く」でフォルダを選ぶと、mio が来ます。</p>}
-        {sessions.map((s) => (
-          <Terminal
-            key={s.key}
-            spawn={ptySpawnClaude(s.dir)}
-            onSpawn={(id) => setClaudeIds((prev) => ({ ...prev, [s.key]: id }))}
-            onTitle={(t) => setTitles((prev) => ({ ...prev, [s.key]: t }))}
-            active={s.key === selected}
+        <div className="claude-area">
+          {projects.length === 0 && (
+            <p className="empty">「+ プロジェクトを開く」でフォルダを選ぶと、mio が来ます。</p>
+          )}
+          {sessions.map((s) => (
+            <Terminal
+              key={s.key}
+              spawn={ptySpawnClaude(s.dir)}
+              onSpawn={(id) => setClaudeIds((prev) => ({ ...prev, [s.key]: id }))}
+              onTitle={(t) => setTitles((prev) => ({ ...prev, [s.key]: t }))}
+              active={s.key === selected}
+              focused={s.key === selected && !panelFocused}
+            />
+          ))}
+        </div>
+        {projects.length > 0 && (
+          <ShellPanel
+            project={selectedProject}
+            shells={shells}
+            activeShell={activeShell}
+            titles={titles}
+            open={panelOpen}
+            focused={panelFocused}
+            onSelect={selectShell}
+            onAdd={addShell}
+            onToggle={togglePanel}
+            onTitle={(key, t) => setTitles((prev) => ({ ...prev, [key]: t }))}
           />
-        ))}
+        )}
       </main>
     </div>
   );
