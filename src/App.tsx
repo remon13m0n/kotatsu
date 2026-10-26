@@ -36,6 +36,14 @@ function sessionLabel(session: Session, title: string | undefined): string {
   return text && text !== "Claude Code" ? text : `claude ${session.n}`;
 }
 
+// 中断や rewind では Stop などの hook が届かず「実行中」のまま残るため、claude がタイトルの記号を
+// 入力待ちの ✳ に戻したら待機中とみなす。許可待ちのときの記号は未確認なので対象にしない
+const SETTLES: ReadonlySet<CharacterStatus["kind"]> = new Set(["thinking", "talking", "working"]);
+
+function settle(status: CharacterStatus, title: string | undefined): CharacterStatus {
+  return SETTLES.has(status.kind) && title?.startsWith("✳") ? IDLE : status;
+}
+
 // 設定は覚えておければ便利という程度なので、localStorage が使えないときは既定値で動かす
 function loadSetting<T extends string>(key: string, values: readonly T[], fallback: T): T {
   try {
@@ -108,7 +116,8 @@ function App() {
   }, [selectedSession]);
 
   const selectedId = selected === undefined ? undefined : claudeIds[selected];
-  const selectedStatus = selectedId === undefined ? undefined : statuses[selectedId];
+  const rawStatus = selectedId === undefined ? undefined : statuses[selectedId];
+  const selectedStatus = rawStatus && settle(rawStatus, selected === undefined ? undefined : titles[selected]);
   useEffect(() => {
     if (selectedId !== undefined && selectedStatus) {
       setSeen((prev) => ({ ...prev, [selectedId]: selectedStatus }));
@@ -277,7 +286,7 @@ function App() {
       .filter((s) => s.dir === p.dir)
       .map((s) => {
         const id = claudeIds[s.key];
-        const status = (id !== undefined && statuses[id]) || IDLE;
+        const status = settle((id !== undefined && statuses[id]) || IDLE, titles[s.key]);
         const unread = s.key !== selected && status.kind === "done" && seen[id] !== status;
         return { key: s.key, label: sessionLabel(s, titles[s.key]), status, unread, persona: s.persona };
       }),
