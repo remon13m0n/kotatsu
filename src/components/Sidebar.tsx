@@ -2,7 +2,13 @@ import { useEffect, useState, type ReactNode } from "react";
 import type { CharacterStatus, Project } from "../types";
 import { FACES } from "./Portrait";
 
-export type SessionView = { key: number; label: string; status: CharacterStatus; unread: boolean };
+export type SessionView = {
+  key: number;
+  label: string;
+  status: CharacterStatus;
+  unread: boolean;
+  persona: boolean;
+};
 export type GroupView = Project & { sessions: SessionView[] };
 
 type Props = {
@@ -11,6 +17,9 @@ type Props = {
   onSelect: (key: number) => void;
   onAdd: (dir: string) => void;
   onOpen: () => void;
+  onClose: (dir: string) => void;
+  persona: boolean;
+  onTogglePersona: () => void;
   children?: ReactNode;
 };
 
@@ -44,7 +53,17 @@ function useNow(enabled: boolean): number {
   return now;
 }
 
-export function Sidebar({ groups, selected, onSelect, onAdd, onOpen, children }: Props) {
+export function Sidebar({
+  groups,
+  selected,
+  onSelect,
+  onAdd,
+  onOpen,
+  onClose,
+  persona,
+  onTogglePersona,
+  children,
+}: Props) {
   const now = useNow(groups.some((g) => g.sessions.some((s) => s.status.kind === "thinking")));
   const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(new Set());
 
@@ -57,22 +76,44 @@ export function Sidebar({ groups, selected, onSelect, onAdd, onOpen, children }:
 
   return (
     <aside className="sidebar" aria-label="サイドバー">
-      <h2 className="sidebar-heading">PROJECTS</h2>
+      <div className="sidebar-top">
+        <h2 className="sidebar-heading">PROJECTS</h2>
+        <button
+          type="button"
+          className="persona-toggle"
+          aria-pressed={persona}
+          title="これから開く claude にキャラクターを付けるか"
+          onClick={onTogglePersona}
+        >
+          キャラ {persona ? "オン" : "オフ"}
+        </button>
+      </div>
       <ul className="groups">
         {groups.map((g) => {
           const open = !collapsed.has(g.dir);
           return (
             <li key={g.dir} className="group" data-color={g.color}>
-              <button
-                type="button"
-                className="group-header"
-                aria-expanded={open}
-                title={g.dir}
-                onClick={() => toggle(g.dir)}
-              >
-                <span className="group-name">{g.name}</span>
-                <span aria-hidden="true">{open ? "▾" : "▸"}</span>
-              </button>
+              <div className="group-header">
+                <button
+                  type="button"
+                  className="group-toggle"
+                  aria-expanded={open}
+                  title={g.dir}
+                  onClick={() => toggle(g.dir)}
+                >
+                  <span className="group-name">{g.name}</span>
+                  <span aria-hidden="true">{open ? "▾" : "▸"}</span>
+                </button>
+                <button
+                  type="button"
+                  className="group-close"
+                  aria-label={`${g.name} を閉じる`}
+                  title="プロジェクトを閉じる"
+                  onClick={() => onClose(g.dir)}
+                >
+                  ×
+                </button>
+              </div>
               {open && (
                 <>
                   {g.sessions.map((s) => (
@@ -90,6 +131,7 @@ export function Sidebar({ groups, selected, onSelect, onAdd, onOpen, children }:
                       <span className="session-body">
                         <span className="session-head">
                           <span className="session-label">{s.label}</span>
+                          {!s.persona && <span className="tag">キャラなし</span>}
                           {s.unread && <span className="badge">完了</span>}
                         </span>
                         <span className="session-status">{statusLabel(s.status, now)}</span>

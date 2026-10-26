@@ -92,6 +92,7 @@ pub fn pty_spawn_claude(
     ptys: State<'_, Ptys>,
     hook_port: State<'_, HookPort>,
     dir: String,
+    character: Option<String>,
     cols: u16,
     rows: u16,
     on_data: Channel,
@@ -99,12 +100,18 @@ pub fn pty_spawn_claude(
     // hook の URL に埋め込むため、起動前に ID を決める
     let id = ptys.next_id.fetch_add(1, Ordering::Relaxed);
 
-    // ponytail: キャラ定義は dev 用にリポジトリの characters/ を直接読む。配布するときはリソース同梱に置き換える
-    let characters = Path::new(env!("CARGO_MANIFEST_DIR")).join("../characters");
     let mut cmd = CommandBuilder::new("claude");
     // -n を付けるとタイトルがその名前に固定され、作業内容の要約で claude を見分けられなくなる
-    cmd.arg("--append-system-prompt-file");
-    cmd.arg(characters.join("mio.md"));
+    if let Some(character) = character {
+        // ファイルパスの一部になるため、ディレクトリをまたぐ値は受け付けない
+        if !character.chars().all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-') {
+            return Err(format!("invalid character name: {character}"));
+        }
+        // ponytail: キャラ定義は dev 用にリポジトリの characters/ を直接読む。配布するときはリソース同梱に置き換える
+        let characters = Path::new(env!("CARGO_MANIFEST_DIR")).join("../characters");
+        cmd.arg("--append-system-prompt-file");
+        cmd.arg(characters.join(format!("{character}.md")));
+    }
     cmd.arg("--settings");
     cmd.arg(hook_server::settings_json(hook_port.0, id));
     cmd.cwd(dir);

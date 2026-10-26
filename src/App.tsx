@@ -1,16 +1,19 @@
 import { useEffect, useState } from "react";
 import { confirm, open } from "@tauri-apps/plugin-dialog";
-import { Portrait } from "./components/Portrait";
+import { Portrait, type PortraitStyle } from "./components/Portrait";
 import { ShellPanel } from "./components/ShellPanel";
 import { Sidebar, type GroupView } from "./components/Sidebar";
 import { Terminal } from "./components/Terminal";
+import { CHARACTER, GREETINGS } from "./character";
 import { onStatus, ptySpawnClaude } from "./ipc";
 import { shortcutOf, type Shortcut } from "./shortcuts";
-import type { CharacterStatus, Project, PtyId, Session } from "./types";
+import type { CharacterStatus, ClaudeSession, Project, PtyId, Session } from "./types";
 import "./App.css";
 
 const IDLE: CharacterStatus = { kind: "idle" };
 const GROUP_COLORS = 4;
+const STYLE_KEY = "portraitStyle";
+const PERSONA_KEY = "persona";
 
 let nextKey = 0;
 
@@ -20,15 +23,42 @@ const BUSY: ReadonlySet<CharacterStatus["kind"]> = new Set(["thinking", "talking
 const nextNumber = (list: Session[], dir: string) =>
   Math.max(0, ...list.filter((s) => s.dir === dir).map((s) => s.n)) + 1;
 
+// プロジェクトを閉じたあとも色が重ならないよう、使われていない色から選ぶ
+function freeColor(projects: Project[]): number {
+  const used = new Set(projects.map((p) => p.color));
+  for (let c = 0; c < GROUP_COLORS; c++) if (!used.has(c)) return c;
+  return projects.length % GROUP_COLORS;
+}
+
 // claude はタイトルの先頭に状態の記号（✳ ◐ ◑）を付け、作業を始めるまでは "Claude Code" のまま送ってくる
 function sessionLabel(session: Session, title: string | undefined): string {
   const text = title?.replace(/^\S+\s+/, "").trim();
   return text && text !== "Claude Code" ? text : `claude ${session.n}`;
 }
 
+// 設定は覚えておければ便利という程度なので、localStorage が使えないときは既定値で動かす
+function loadSetting<T extends string>(key: string, values: readonly T[], fallback: T): T {
+  try {
+    const value = localStorage.getItem(key);
+    return values.find((v) => v === value) ?? fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+function saveSetting(key: string, value: string) {
+  try {
+    localStorage.setItem(key, value);
+  } catch {
+    // 保存できなくても、今回の表示が切り替わっていれば困らない
+  }
+}
+
 function App() {
   const [projects, setProjects] = useState<Project[]>([]);
-  const [sessions, setSessions] = useState<Session[]>([]);
+  // claude を全部閉じてもプロジェクトに留まれるよう、選択中の claude とは別に持つ
+  const [currentDir, setCurrentDir] = useState<string>();
+  const [sessions, setSessions] = useState<ClaudeSession[]>([]);
   const [selected, setSelected] = useState<number>();
   const [claudeIds, setClaudeIds] = useState<Record<number, PtyId>>({});
   const [titles, setTitles] = useState<Record<number, string>>({});
@@ -42,6 +72,11 @@ function App() {
   const [panelOpen, setPanelOpen] = useState(true);
   const [panelFocused, setPanelFocused] = useState(false);
   const [lastSession, setLastSession] = useState<Record<string, number>>({});
+  const [portraitStyle, setPortraitStyle] = useState<PortraitStyle>(() =>
+    loadSetting(STYLE_KEY, ["illust", "kaomoji"], "illust"),
+  );
+  // 性能が気になる作業ではキャラを外せるよう、新しく開く claude にペルソナを付けるかを選べる
+  const [persona, setPersona] = useState(() => loadSetting(PERSONA_KEY, ["on", "off"], "on") === "on");
 
   useEffect(() => {
     const unlisten = onStatus(({ id, status }) => {
@@ -65,9 +100,11 @@ function App() {
   });
 
   const selectedSession = sessions.find((s) => s.key === selected);
-  const selectedProject = projects.find((p) => p.dir === selectedSession?.dir);
+  const currentProject = projects.find((p) => p.dir === currentDir);
   useEffect(() => {
-    if (selectedSession) setLastSession((prev) => ({ ...prev, [selectedSession.dir]: selectedSession.key }));
+    if (!selectedSession) return;
+    setCurrentDir(selectedSession.dir);
+    setLastSession((prev) => ({ ...prev, [selectedSession.dir]: selectedSession.key }));
   }, [selectedSession]);
 
   const selectedId = selected === undefined ? undefined : claudeIds[selected];
@@ -87,33 +124,34 @@ function App() {
       case "openProject":
         return openProject();
       case "newTerminal":
-        if (!selectedSession) return;
-        return panelFocused ? addShell(selectedSession.dir) : addSession(selectedSession.dir);
+        if (!currentDir) return;
+        return panelFocused ? addShell(currentDir) : addSession(currentDir);
       case "closeTerminal":
         if (panelFocused) {
-          const key = selectedSession && activeShell[selectedSession.dir];
+          const key = currentDir === undefined ? undefined : activeShell[currentDir];
           return key === undefined ? undefined : closeShell(key);
         }
         return selected === undefined ? undefined : closeSession(selected);
       case "selectTab": {
-        if (!selectedSession) return;
-        const list = (panelFocused ? shells : sessions).filter((s) => s.dir === selectedSession.dir);
+        if (!currentDir) return;
+        const list = (panelFocused ? shells : sessions).filter((s) => s.dir === currentDir);
         const target = list[shortcut.index];
         if (!target) return;
         return panelFocused ? selectShell(target.key) : selectSession(target.key);
       }
-      case "selectProject":
-        return selectProject(shortcut.index);
+      case "selectProject": {
+        const project = projects[shortcut.index];
+        return project ? focusProject(project.dir) : undefined;
+      }
     }
   }
 
-  function selectProject(index: number) {
-    const project = projects[index];
-    if (!project) return;
-    const mine = sessions.filter((s) => s.dir === project.dir);
-    const last = mine.find((s) => s.key === lastSession[project.dir]) ?? mine[0];
+  function focusProject(dir: string) {
+    const mine = sessions.filter((s) => s.dir === dir);
+    const last = mine.find((s) => s.key === lastSession[dir]) ?? mine[0];
+    setCurrentDir(dir);
     if (last) selectSession(last.key);
-    else addSession(project.dir);
+    else addSession(dir);
   }
 
   function switchArea() {
@@ -121,8 +159,8 @@ function App() {
       setPanelFocused(false);
       return;
     }
-    if (!selectedSession) return;
-    if (!shells.some((s) => s.dir === selectedSession.dir)) addShell(selectedSession.dir);
+    if (!currentDir) return;
+    if (!shells.some((s) => s.dir === currentDir)) addShell(currentDir);
     setPanelOpen(true);
     setPanelFocused(true);
   }
@@ -140,7 +178,8 @@ function App() {
   function addSession(dir: string) {
     const key = nextKey++;
     const n = nextNumber(sessions, dir);
-    setSessions((prev) => [...prev, { key, dir, n }]);
+    setSessions((prev) => [...prev, { key, dir, n, persona }]);
+    setCurrentDir(dir);
     selectSession(key);
   }
 
@@ -151,22 +190,26 @@ function App() {
     setActiveShell((prev) => ({ ...prev, [dir]: key }));
   }
 
+  // 作業中の claude を閉じると作業が止まるので、そのときだけ確認する
+  async function confirmBusy(targets: Session[], what: string): Promise<boolean> {
+    const busy = targets.some((s) => {
+      const id = claudeIds[s.key];
+      const status = id === undefined ? undefined : statuses[id];
+      return status !== undefined && BUSY.has(status.kind);
+    });
+    if (!busy) return true;
+    return confirm(`作業中の claude があります。閉じると作業が止まります。${what}を閉じますか？`, {
+      title: `${what}を閉じる`,
+      kind: "warning",
+    });
+  }
+
   async function closeSession(key: number) {
     const session = sessions.find((s) => s.key === key);
-    if (!session) return;
-    const id = claudeIds[key];
-    const status = id === undefined ? undefined : statuses[id];
-    if (status && BUSY.has(status.kind)) {
-      const ok = await confirm("この claude は作業中です。閉じると作業が止まります。閉じますか？", {
-        title: "claude を閉じる",
-        kind: "warning",
-      });
-      if (!ok) return;
-    }
+    if (!session || !(await confirmBusy([session], "claude "))) return;
     const rest = sessions.filter((s) => s.key !== key);
-    const next = rest.find((s) => s.dir === session.dir) ?? rest[0];
     setSessions(rest);
-    setSelected(next?.key);
+    setSelected(rest.find((s) => s.dir === session.dir)?.key);
   }
 
   function closeShell(key: number) {
@@ -182,6 +225,21 @@ function App() {
     if (!next) setPanelFocused(false);
   }
 
+  async function closeProject(dir: string) {
+    if (!(await confirmBusy(sessions.filter((s) => s.dir === dir), "プロジェクト"))) return;
+    const restProjects = projects.filter((p) => p.dir !== dir);
+    const restSessions = sessions.filter((s) => s.dir !== dir);
+    setProjects(restProjects);
+    setSessions(restSessions);
+    setShells((prev) => prev.filter((s) => s.dir !== dir));
+    setActiveShell(({ [dir]: _, ...others }) => others);
+    if (currentDir !== dir) return;
+    const nextDir = restProjects[0]?.dir;
+    const mine = restSessions.filter((s) => s.dir === nextDir);
+    setCurrentDir(nextDir);
+    setSelected((mine.find((s) => nextDir && s.key === lastSession[nextDir]) ?? mine[0])?.key);
+  }
+
   function selectShell(key: number) {
     const shell = shells.find((s) => s.key === key);
     if (!shell) return;
@@ -192,15 +250,25 @@ function App() {
   async function openProject() {
     const dir = await open({ directory: true });
     if (!dir) return;
-    const existing = sessions.find((s) => s.dir === dir);
-    if (existing) {
-      selectSession(existing.key);
+    if (projects.some((p) => p.dir === dir)) {
+      focusProject(dir);
       return;
     }
     const name = dir.split("/").filter(Boolean).pop() ?? dir;
-    setProjects((prev) => [...prev, { dir, name, color: prev.length % GROUP_COLORS }]);
+    setProjects((prev) => [...prev, { dir, name, color: freeColor(prev) }]);
     addSession(dir);
     addShell(dir);
+  }
+
+  function toggleStyle() {
+    const next = portraitStyle === "illust" ? "kaomoji" : "illust";
+    setPortraitStyle(next);
+    saveSetting(STYLE_KEY, next);
+  }
+
+  function togglePersona() {
+    setPersona(!persona);
+    saveSetting(PERSONA_KEY, persona ? "off" : "on");
   }
 
   const groups: GroupView[] = projects.map((p) => ({
@@ -211,9 +279,11 @@ function App() {
         const id = claudeIds[s.key];
         const status = (id !== undefined && statuses[id]) || IDLE;
         const unread = s.key !== selected && status.kind === "done" && seen[id] !== status;
-        return { key: s.key, label: sessionLabel(s, titles[s.key]), status, unread };
+        return { key: s.key, label: sessionLabel(s, titles[s.key]), status, unread, persona: s.persona };
       }),
   }));
+
+  const greeting = projects.length === 0 ? GREETINGS.first : GREETINGS.idle;
 
   return (
     <div className="app">
@@ -223,24 +293,32 @@ function App() {
         onSelect={selectSession}
         onAdd={addSession}
         onOpen={openProject}
+        onClose={closeProject}
+        persona={persona}
+        onTogglePersona={togglePersona}
       >
-        {selectedProject && (
-          <Portrait
-            status={selectedStatus ?? IDLE}
-            project={selectedProject.name}
-            line={selectedId === undefined ? undefined : lastLines[selectedId]}
-          />
-        )}
+        <Portrait
+          status={selectedStatus ?? IDLE}
+          project={currentProject?.name}
+          line={(selectedId !== undefined && lastLines[selectedId]) || greeting}
+          style={portraitStyle}
+          onToggleStyle={toggleStyle}
+        />
       </Sidebar>
       <main className="main">
         <div className="claude-area">
           {projects.length === 0 && (
-            <p className="empty">「+ プロジェクトを開く」でフォルダを選ぶと、mio が来ます。</p>
+            <p className="empty">「+ プロジェクトを開く」（Cmd+O）でフォルダを選ぶと、{CHARACTER} が手伝います。</p>
+          )}
+          {currentProject && selected === undefined && (
+            <p className="empty">
+              {currentProject.name} の claude はすべて閉じています。「+ claude を追加」（Cmd+N）で開けます。
+            </p>
           )}
           {sessions.map((s) => (
             <Terminal
               key={s.key}
-              spawn={ptySpawnClaude(s.dir)}
+              spawn={ptySpawnClaude(s.dir, s.persona)}
               onSpawn={(id) => setClaudeIds((prev) => ({ ...prev, [s.key]: id }))}
               onTitle={(t) => setTitles((prev) => ({ ...prev, [s.key]: t }))}
               onFocus={() => setPanelFocused(false)}
@@ -251,7 +329,7 @@ function App() {
         </div>
         {projects.length > 0 && (
           <ShellPanel
-            project={selectedProject}
+            project={currentProject}
             shells={shells}
             activeShell={activeShell}
             titles={titles}

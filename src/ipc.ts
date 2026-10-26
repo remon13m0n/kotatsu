@@ -1,5 +1,6 @@
 import { Channel, invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
+import { CHARACTER } from "./character";
 import type { PtyId, StatusEvent } from "./types";
 
 export type PtySpawner = (
@@ -10,7 +11,7 @@ export type PtySpawner = (
 
 function spawner(
   command: "pty_spawn" | "pty_spawn_claude",
-  args: Record<string, string> = {},
+  args: Record<string, string | null> = {},
 ): PtySpawner {
   return (cols, rows, onData) => {
     const channel = new Channel<ArrayBuffer>();
@@ -20,7 +21,8 @@ function spawner(
 }
 
 export const ptySpawn = (dir: string) => spawner("pty_spawn", { dir });
-export const ptySpawnClaude = (dir: string) => spawner("pty_spawn_claude", { dir });
+export const ptySpawnClaude = (dir: string, persona: boolean) =>
+  spawner("pty_spawn_claude", { dir, character: persona ? CHARACTER : null });
 
 export const ptyWrite = (id: PtyId, data: string) =>
   invoke<void>("pty_write", { id, data });

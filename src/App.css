@@ -10,9 +10,9 @@
   --line-dashed: #5A616E;
   --fg: #D7DAE0;
   --fg-muted: #8B919C;
-  --mio: #F5A35C;
-  --mio-soft: #F5C79A;
-  --mio-bg: #241A10;
+  --chara: #F5A35C;
+  --chara-soft: #F5C79A;
+  --chara-bg: #241A10;
   --error: #FF7B7B;
   --error-bg: #2B1618;
   --attention: #F2CC60;
@@ -51,6 +51,37 @@ body,
   border-right: 1px solid var(--line);
 }
 
+.sidebar-top {
+  display: flex;
+  align-items: center;
+}
+
+.persona-toggle {
+  margin-left: auto;
+  padding: 2px 8px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: transparent;
+  color: var(--fg-muted);
+  font: inherit;
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.persona-toggle[aria-pressed="true"] {
+  border-color: var(--chara);
+  color: var(--chara);
+}
+
+.tag {
+  flex-shrink: 0;
+  padding: 0 6px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  color: var(--fg-muted);
+  font-size: 11px;
+}
+
 .sidebar-heading {
   margin: 0;
   padding: 12px 8px 8px;
@@ -81,18 +112,52 @@ body,
 
 .group-header {
   display: flex;
-  align-items: center;
-  gap: 8px;
+  align-items: stretch;
   min-height: 32px;
-  padding: 0 10px;
-  border: 0;
   border-radius: 6px;
   background: var(--group);
+}
+
+.group-toggle,
+.group-close {
+  border: 0;
+  background: transparent;
   color: var(--bg);
   font: inherit;
   font-weight: 700;
-  text-align: left;
   cursor: pointer;
+}
+
+.group-toggle {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 4px 0 10px;
+  text-align: left;
+}
+
+.group-close {
+  width: 32px;
+  font-size: 16px;
+  border-left: 1px solid rgb(0 0 0 / 0.2);
+  border-radius: 0 6px 6px 0;
+}
+
+.group-toggle {
+  border-radius: 6px 0 0 6px;
+}
+
+.group-toggle:hover,
+.group-close:hover {
+  background: rgb(0 0 0 / 0.15);
+}
+
+.group-toggle:focus-visible,
+.group-close:focus-visible {
+  outline: 2px solid var(--fg);
+  outline-offset: -2px;
 }
 
 .group-name {
@@ -118,8 +183,8 @@ body,
 }
 
 .session[aria-current="true"] {
-  border-color: var(--mio);
-  background: var(--mio-bg);
+  border-color: var(--chara);
+  background: var(--chara-bg);
 }
 
 .session-face {
@@ -131,7 +196,7 @@ body,
   display: flex;
   align-items: center;
   justify-content: center;
-  color: var(--mio);
+  color: var(--chara);
   font-size: 10px;
   white-space: nowrap;
 }
@@ -157,7 +222,7 @@ body,
   margin-left: auto;
   padding: 0 6px;
   border-radius: 8px;
-  background: var(--mio);
+  background: var(--chara);
   color: var(--bg);
   font-size: 11px;
   font-weight: 700;
@@ -215,7 +280,7 @@ body,
 
 .session[data-kind="thinking"] .session-status,
 .session[data-kind="working"] .session-status {
-  color: var(--mio-soft);
+  color: var(--chara-soft);
 }
 
 .session[data-kind="waiting"] .session-status {
@@ -244,6 +309,10 @@ body,
   border: 1px solid var(--line-strong);
   border-radius: 10px;
   background: var(--bg-raised);
+}
+
+/* 打ち切りを padding のある枠にかけると、次の行が下の余白に覗くので内側の要素にかける */
+.bubble-text {
   display: -webkit-box;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 4;
@@ -258,14 +327,14 @@ body,
 
 .portrait-placeholder {
   box-sizing: border-box;
-  border: 1px dashed var(--mio);
+  border: 1px dashed var(--chara);
   border-radius: 8px;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   gap: 8px;
-  color: var(--mio);
+  color: var(--chara);
 }
 
 .portrait[data-kind="idle"] .portrait-placeholder {
@@ -282,12 +351,29 @@ body,
   white-space: nowrap;
 }
 
+.portrait-placeholder[data-style="kaomoji"] {
+  height: 120px;
+  border-color: var(--line-dashed);
+}
+
+.portrait-style {
+  margin-left: auto;
+  border: 0;
+  background: transparent;
+  color: var(--fg-muted);
+  font: inherit;
+  font-size: 11px;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
 .portrait-file {
   font-size: 11px;
   color: var(--fg-muted);
 }
 
 .portrait-caption {
+  align-self: stretch;
   display: flex;
   gap: 12px;
   align-items: baseline;
@@ -296,7 +382,7 @@ body,
 }
 
 .portrait-name {
-  color: var(--mio);
+  color: var(--chara);
   font-weight: 700;
   font-size: 13px;
 }
