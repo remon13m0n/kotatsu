@@ -10,3 +10,5 @@ export type CharacterStatus =
   | { kind: "dead"; exitCode: number };
 
 export type StatusEvent = { id: PtyId; status: CharacterStatus };
+
+export type Project = { dir: string; name: string; color: number };

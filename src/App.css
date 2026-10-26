@@ -12,6 +12,10 @@
   --error-bg: #2B1618;
   --attention: #F2CC60;
   --attention-bg: #2B2410;
+  --group-1: #7AB0FF;
+  --group-2: #C39BFF;
+  --group-3: #F49AC2;
+  --group-4: #6FD3C7;
 }
 
 html,
@@ -47,13 +51,94 @@ body,
   letter-spacing: 0.08em;
 }
 
+.groups {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.group {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.group[data-color="0"] { --group: var(--group-1); }
+.group[data-color="1"] { --group: var(--group-2); }
+.group[data-color="2"] { --group: var(--group-3); }
+.group[data-color="3"] { --group: var(--group-4); }
+
+.group-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 32px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 6px;
+  background: var(--group);
+  color: var(--bg);
+  font: inherit;
+  font-weight: 700;
+  text-align: left;
+  cursor: pointer;
+}
+
+.group-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .character {
   display: flex;
   flex-direction: column;
   padding: 8px;
-  border: 1px solid var(--mio);
+  border: 1px solid transparent;
   border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.character[aria-current="true"] {
+  border-color: var(--mio);
   background: var(--mio-bg);
+}
+
+.character-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.badge {
+  margin-left: auto;
+  padding: 0 6px;
+  border-radius: 8px;
+  background: var(--mio);
+  color: var(--bg);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.open-project {
+  width: 100%;
+  min-height: 44px;
+  margin-top: 12px;
+  border: 1px dashed var(--line);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--fg-muted);
+  font: inherit;
+  cursor: pointer;
 }
 
 .character[data-kind="waiting"] {
@@ -94,12 +179,23 @@ body,
 }
 
 .main {
+  position: relative;
   flex: 1;
   min-width: 0;
 }
 
+.empty {
+  margin: 24px;
+  color: var(--fg-muted);
+}
+
 .terminal {
-  height: 100%;
+  position: absolute;
+  inset: 0;
+}
+
+.terminal[data-active="false"] {
+  visibility: hidden;
 }
 
 /* FitAddon は .xterm 自身の padding しか差し引かず、親の padding を入れると最終行がはみ出す */

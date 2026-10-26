@@ -8,16 +8,19 @@ export type PtySpawner = (
   onData: (data: Uint8Array) => void,
 ) => Promise<PtyId>;
 
-function spawner(command: "pty_spawn" | "pty_spawn_claude"): PtySpawner {
+function spawner(
+  command: "pty_spawn" | "pty_spawn_claude",
+  args: Record<string, string> = {},
+): PtySpawner {
   return (cols, rows, onData) => {
     const channel = new Channel<ArrayBuffer>();
     channel.onmessage = (buf) => onData(new Uint8Array(buf));
-    return invoke<PtyId>(command, { cols, rows, onData: channel });
+    return invoke<PtyId>(command, { ...args, cols, rows, onData: channel });
   };
 }
 
 export const ptySpawn = spawner("pty_spawn");
-export const ptySpawnClaude = spawner("pty_spawn_claude");
+export const ptySpawnClaude = (dir: string) => spawner("pty_spawn_claude", { dir });
 
 export const ptyWrite = (id: PtyId, data: string) =>
   invoke<void>("pty_write", { id, data });

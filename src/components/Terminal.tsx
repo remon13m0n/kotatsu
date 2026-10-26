@@ -8,10 +8,12 @@ import type { PtyId } from "../types";
 type Props = {
   spawn: PtySpawner;
   onSpawn?: (id: PtyId) => void;
+  active?: boolean;
 };
 
-export function Terminal({ spawn, onSpawn }: Props) {
+export function Terminal({ spawn, onSpawn, active = true }: Props) {
   const ref = useRef<HTMLDivElement>(null);
+  const termRef = useRef<XTerm>(null);
 
   // props を依存に入れると、親が再描画するたびに PTY を作り直してしまうため、マウント時の値だけを使う
   useEffect(() => {
@@ -28,6 +30,7 @@ export function Terminal({ spawn, onSpawn }: Props) {
     term.loadAddon(fit);
     term.open(el);
     fit.fit();
+    termRef.current = term;
 
     // spawn は非同期なので、解除が先に走っても PTY を取り残さないよう Promise ごと持つ
     const idPromise = spawn(term.cols, term.rows, (data) => term.write(data));
@@ -48,9 +51,15 @@ export function Terminal({ spawn, onSpawn }: Props) {
       input.dispose();
       resize.dispose();
       term.dispose();
+      termRef.current = null;
       idPromise.then(ptyKill);
     };
   }, []);
 
-  return <div ref={ref} className="terminal" />;
+  useEffect(() => {
+    if (active) termRef.current?.focus();
+  }, [active]);
+
+  // display: none だと幅と高さが 0 になり、FitAddon が PTY を 1 行に縮めて claude の画面が崩れるため visibility で隠す
+  return <div ref={ref} className="terminal" data-active={active} />;
 }

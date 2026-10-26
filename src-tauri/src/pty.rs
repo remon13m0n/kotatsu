@@ -88,6 +88,7 @@ pub fn pty_spawn_claude(
     app: AppHandle,
     ptys: State<'_, Ptys>,
     hook_port: State<'_, HookPort>,
+    dir: String,
     cols: u16,
     rows: u16,
     on_data: Channel,
@@ -95,14 +96,14 @@ pub fn pty_spawn_claude(
     // hook の URL に埋め込むため、起動前に ID を決める
     let id = ptys.next_id.fetch_add(1, Ordering::Relaxed);
 
-    // ponytail: dev 用にこのリポジトリをプロジェクト兼キャラ置き場として固定。ステップ 3 でフォルダ選択とリソース同梱に置き換える
-    let root = Path::new(env!("CARGO_MANIFEST_DIR")).parent().ok_or("no repo root")?;
+    // ponytail: キャラ定義は dev 用にリポジトリの characters/ を直接読む。配布するときはリソース同梱に置き換える
+    let characters = Path::new(env!("CARGO_MANIFEST_DIR")).join("../characters");
     let mut cmd = CommandBuilder::new("claude");
     cmd.args(["-n", "mio", "--append-system-prompt-file"]);
-    cmd.arg(root.join("characters/mio.md"));
+    cmd.arg(characters.join("mio.md"));
     cmd.arg("--settings");
     cmd.arg(hook_server::settings_json(hook_port.0, id));
-    cmd.cwd(root);
+    cmd.cwd(dir);
 
     spawn(&ptys, id, cmd, cols, rows, on_data, move |exit_code| {
         hook_server::emit_status(&app, id, CharacterStatus::Dead { exit_code });
