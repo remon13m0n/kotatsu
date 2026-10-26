@@ -439,6 +439,8 @@ a:hover { color: var(--link-hover); }
       <tr><td>waiting のときに、一覧の強調に加えて macOS の通知も出すか</td><td>一覧の強調のみ</td><td class="owner">オーナー</td></tr>
       <tr><td>talking（話し中）をどう判定するか。「thinking 中に PTY 出力がある」では、claude が考え中にもスピナーを描き続けるため常に talking になってしまう</td><td>モック 2 で話し中を表示。実装では未対応</td><td class="owner">オーナー</td></tr>
       <tr><td>最上部のバーに何を出すか</td><td>選択中のプロジェクトの色・名前・ブランチ</td><td class="owner">オーナー</td></tr>
+      <tr><td>done 以外の状態のときに、吹き出しに何を出すか</td><td>実装では、直前の返答（Stop の last_assistant_message）を次の返答まで出し続ける。まだ返答がなければ吹き出しを出さない</td><td class="owner">オーナー</td></tr>
+      <tr><td>保留: ターミナルの日本語の字間。xterm.js は日本語 1 文字に 2 マスを割り当てるが、Fira Code や Menlo には日本語がなく、借りてきた文字が 2 マスより細いため字間が空く。Firge のように日本語が英数字のちょうど 2 倍幅のフォントにすれば消える。今は気にならないので見送り</td><td>Menlo</td><td class="owner">オーナー</td></tr>
       <tr><td>保留: dead から再起動する手段。エラーで止まることが実際に問題になったら取り組む</td><td>操作なし</td><td class="owner">オーナー</td></tr>
       <tr><td>保留: ターミナルから <code>open -a Kotatsu &lt;dir&gt;</code> でプロジェクトを開けるようにするか。「+ プロジェクトを開く」で足りなくなったら取り組む</td><td>モック対象外</td><td class="owner">オーナー</td></tr>
     </tbody>
