@@ -13,6 +13,7 @@ type Props = {
   onAdd: (dir: string) => void;
   onToggle: () => void;
   onTitle: (key: number, title: string) => void;
+  onFocus: () => void;
 };
 
 export function ShellPanel({
@@ -26,6 +27,7 @@ export function ShellPanel({
   onAdd,
   onToggle,
   onTitle,
+  onFocus,
 }: Props) {
   const mine = shells.filter((s) => s.dir === project?.dir);
   const current = project ? activeShell[project.dir] : undefined;
@@ -78,6 +80,7 @@ export function ShellPanel({
             key={s.key}
             spawn={ptySpawn(s.dir)}
             onTitle={(t) => onTitle(s.key, t)}
+            onFocus={onFocus}
             active={open && s.key === activeShell[s.dir] && s.dir === project?.dir}
             focused={focused && s.key === current}
           />

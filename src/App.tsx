@@ -1,10 +1,11 @@
 import { useEffect, useState } from "react";
-import { open } from "@tauri-apps/plugin-dialog";
+import { confirm, open } from "@tauri-apps/plugin-dialog";
 import { Portrait } from "./components/Portrait";
 import { ShellPanel } from "./components/ShellPanel";
 import { Sidebar, type GroupView } from "./components/Sidebar";
-import { isPanelToggle, Terminal } from "./components/Terminal";
+import { Terminal } from "./components/Terminal";
 import { onStatus, ptySpawnClaude } from "./ipc";
+import { shortcutOf, type Shortcut } from "./shortcuts";
 import type { CharacterStatus, Project, PtyId, Session } from "./types";
 import "./App.css";
 
@@ -12,6 +13,12 @@ const IDLE: CharacterStatus = { kind: "idle" };
 const GROUP_COLORS = 4;
 
 let nextKey = 0;
+
+const BUSY: ReadonlySet<CharacterStatus["kind"]> = new Set(["thinking", "talking", "working", "waiting"]);
+
+// 閉じたあとに番号が重ならないよう、残っている中の最大値の次にする
+const nextNumber = (list: Session[], dir: string) =>
+  Math.max(0, ...list.filter((s) => s.dir === dir).map((s) => s.n)) + 1;
 
 // claude はタイトルの先頭に状態の記号（✳ ◐ ◑）を付け、作業を始めるまでは "Claude Code" のまま送ってくる
 function sessionLabel(session: Session, title: string | undefined): string {
@@ -34,6 +41,7 @@ function App() {
   const [activeShell, setActiveShell] = useState<Record<string, number>>({});
   const [panelOpen, setPanelOpen] = useState(true);
   const [panelFocused, setPanelFocused] = useState(false);
+  const [lastSession, setLastSession] = useState<Record<string, number>>({});
 
   useEffect(() => {
     const unlisten = onStatus(({ id, status }) => {
@@ -47,9 +55,10 @@ function App() {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (!isPanelToggle(e)) return;
+      const shortcut = shortcutOf(e);
+      if (!shortcut) return;
       e.preventDefault();
-      togglePanel();
+      run(shortcut);
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -57,6 +66,10 @@ function App() {
 
   const selectedSession = sessions.find((s) => s.key === selected);
   const selectedProject = projects.find((p) => p.dir === selectedSession?.dir);
+  useEffect(() => {
+    if (selectedSession) setLastSession((prev) => ({ ...prev, [selectedSession.dir]: selectedSession.key }));
+  }, [selectedSession]);
+
   const selectedId = selected === undefined ? undefined : claudeIds[selected];
   const selectedStatus = selectedId === undefined ? undefined : statuses[selectedId];
   useEffect(() => {
@@ -64,6 +77,55 @@ function App() {
       setSeen((prev) => ({ ...prev, [selectedId]: selectedStatus }));
     }
   }, [selectedId, selectedStatus]);
+
+  function run(shortcut: Shortcut) {
+    switch (shortcut.type) {
+      case "togglePanel":
+        return togglePanel();
+      case "switchArea":
+        return switchArea();
+      case "openProject":
+        return openProject();
+      case "newTerminal":
+        if (!selectedSession) return;
+        return panelFocused ? addShell(selectedSession.dir) : addSession(selectedSession.dir);
+      case "closeTerminal":
+        if (panelFocused) {
+          const key = selectedSession && activeShell[selectedSession.dir];
+          return key === undefined ? undefined : closeShell(key);
+        }
+        return selected === undefined ? undefined : closeSession(selected);
+      case "selectTab": {
+        if (!selectedSession) return;
+        const list = (panelFocused ? shells : sessions).filter((s) => s.dir === selectedSession.dir);
+        const target = list[shortcut.index];
+        if (!target) return;
+        return panelFocused ? selectShell(target.key) : selectSession(target.key);
+      }
+      case "selectProject":
+        return selectProject(shortcut.index);
+    }
+  }
+
+  function selectProject(index: number) {
+    const project = projects[index];
+    if (!project) return;
+    const mine = sessions.filter((s) => s.dir === project.dir);
+    const last = mine.find((s) => s.key === lastSession[project.dir]) ?? mine[0];
+    if (last) selectSession(last.key);
+    else addSession(project.dir);
+  }
+
+  function switchArea() {
+    if (panelFocused) {
+      setPanelFocused(false);
+      return;
+    }
+    if (!selectedSession) return;
+    if (!shells.some((s) => s.dir === selectedSession.dir)) addShell(selectedSession.dir);
+    setPanelOpen(true);
+    setPanelFocused(true);
+  }
 
   function togglePanel() {
     setPanelOpen(!panelOpen);
@@ -77,16 +139,47 @@ function App() {
 
   function addSession(dir: string) {
     const key = nextKey++;
-    const n = sessions.filter((s) => s.dir === dir).length + 1;
+    const n = nextNumber(sessions, dir);
     setSessions((prev) => [...prev, { key, dir, n }]);
     selectSession(key);
   }
 
   function addShell(dir: string) {
     const key = nextKey++;
-    const n = shells.filter((s) => s.dir === dir).length + 1;
+    const n = nextNumber(shells, dir);
     setShells((prev) => [...prev, { key, dir, n }]);
     setActiveShell((prev) => ({ ...prev, [dir]: key }));
+  }
+
+  async function closeSession(key: number) {
+    const session = sessions.find((s) => s.key === key);
+    if (!session) return;
+    const id = claudeIds[key];
+    const status = id === undefined ? undefined : statuses[id];
+    if (status && BUSY.has(status.kind)) {
+      const ok = await confirm("この claude は作業中です。閉じると作業が止まります。閉じますか？", {
+        title: "claude を閉じる",
+        kind: "warning",
+      });
+      if (!ok) return;
+    }
+    const rest = sessions.filter((s) => s.key !== key);
+    const next = rest.find((s) => s.dir === session.dir) ?? rest[0];
+    setSessions(rest);
+    setSelected(next?.key);
+  }
+
+  function closeShell(key: number) {
+    const shell = shells.find((s) => s.key === key);
+    if (!shell) return;
+    const rest = shells.filter((s) => s.key !== key);
+    const next = rest.find((s) => s.dir === shell.dir);
+    setShells(rest);
+    setActiveShell((prev) => {
+      const { [shell.dir]: _, ...others } = prev;
+      return next ? { ...others, [shell.dir]: next.key } : others;
+    });
+    if (!next) setPanelFocused(false);
   }
 
   function selectShell(key: number) {
@@ -150,6 +243,7 @@ function App() {
               spawn={ptySpawnClaude(s.dir)}
               onSpawn={(id) => setClaudeIds((prev) => ({ ...prev, [s.key]: id }))}
               onTitle={(t) => setTitles((prev) => ({ ...prev, [s.key]: t }))}
+              onFocus={() => setPanelFocused(false)}
               active={s.key === selected}
               focused={s.key === selected && !panelFocused}
             />
@@ -167,6 +261,7 @@ function App() {
             onAdd={addShell}
             onToggle={togglePanel}
             onTitle={(key, t) => setTitles((prev) => ({ ...prev, [key]: t }))}
+            onFocus={() => setPanelFocused(true)}
           />
         )}
       </main>

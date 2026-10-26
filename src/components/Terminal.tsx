@@ -3,21 +3,19 @@ import { Terminal as XTerm } from "@xterm/xterm";
 import { FitAddon } from "@xterm/addon-fit";
 import "@xterm/xterm/css/xterm.css";
 import { ptyKill, ptyResize, ptyWrite, type PtySpawner } from "../ipc";
+import { shortcutOf } from "../shortcuts";
 import type { PtyId } from "../types";
-
-// JIS 配列では ` が Shift+@ なので、code ではなく key でも判定する
-export const isPanelToggle = (e: KeyboardEvent) =>
-  e.ctrlKey && (e.code === "Backquote" || e.key === "`");
 
 type Props = {
   spawn: PtySpawner;
   onSpawn?: (id: PtyId) => void;
   onTitle?: (title: string) => void;
+  onFocus?: () => void;
   active: boolean;
   focused: boolean;
 };
 
-export function Terminal({ spawn, onSpawn, onTitle, active, focused }: Props) {
+export function Terminal({ spawn, onSpawn, onTitle, onFocus, active, focused }: Props) {
   const ref = useRef<HTMLDivElement>(null);
   const termRef = useRef<XTerm>(null);
 
@@ -34,8 +32,8 @@ export function Terminal({ spawn, onSpawn, onTitle, active, focused }: Props) {
     });
     const fit = new FitAddon();
     term.loadAddon(fit);
-    // xterm は Ctrl+` を NUL として送り、イベントも止めてしまうため、パネルの開閉キーだけはアプリに渡す
-    term.attachCustomKeyEventHandler((e) => !isPanelToggle(e));
+    // xterm は Ctrl+` を NUL として送るなど、キーを自分で処理してイベントも止めてしまうため、アプリのショートカットは素通しさせる
+    term.attachCustomKeyEventHandler((e) => !shortcutOf(e));
     term.open(el);
     fit.fit();
     termRef.current = term;
@@ -51,12 +49,16 @@ export function Terminal({ spawn, onSpawn, onTitle, active, focused }: Props) {
       idPromise.then((id) => ptyResize(id, cols, rows));
     });
     const title = term.onTitleChange((t) => onTitle?.(t));
+    // クリックでフォーカスが移ったときも、ショートカットの対象をこのターミナルにする
+    const handleFocus = () => onFocus?.();
+    el.addEventListener("focusin", handleFocus);
     // コールバック内で同期的に fit するとサイズ変更が同じフレームで連鎖し、"ResizeObserver loop" エラーになる
     const observer = new ResizeObserver(() => requestAnimationFrame(() => fit.fit()));
     observer.observe(el);
 
     return () => {
       observer.disconnect();
+      el.removeEventListener("focusin", handleFocus);
       input.dispose();
       resize.dispose();
       title.dispose();
