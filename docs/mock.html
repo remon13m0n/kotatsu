@@ -20,9 +20,9 @@
   --fg-muted: #8B919C;
   --link: #7FD1D8;
   --link-hover: #B5ECF0;
-  --mio: #F5A35C;
-  --mio-soft: #F5C79A;
-  --mio-bg: #241A10;
+  --chara: #F5A35C;
+  --chara-soft: #F5C79A;
+  --chara-bg: #241A10;
   --ok: #5FD38A;
   --error: #FF7B7B;
   --error-bg: #2B1618;
@@ -56,7 +56,7 @@ a:hover { color: var(--link-hover); }
 .spec table { width: 100%; border-collapse: collapse; }
 .spec th, .spec td { padding: 8px 12px; border: 1px solid var(--line); text-align: left; vertical-align: top; }
 .spec th { color: var(--fg-muted); font-weight: 400; background: var(--bg-bar); }
-.owner { white-space: nowrap; color: var(--mio); }
+.owner { white-space: nowrap; color: var(--chara); }
 @keyframes blink { 50% { opacity: 0; } }
 @keyframes bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-4px); } }
 .cursor { animation: blink 1s step-end infinite; }
@@ -85,8 +85,8 @@ a:hover { color: var(--link-hover); }
         <button type="button" aria-expanded="true" style="width: 100%; min-height: 32px; display: flex; align-items: center; gap: 8px; padding: 0 10px; background: var(--group-1); color: var(--bg); border: 0; border-radius: 6px; font: inherit; font-weight: 700; text-align: left">
           <span style="flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">kotatsu <span style="font-weight: 400">⎇ main</span></span><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"></path></svg>
         </button>
-        <button type="button" aria-current="true" aria-label="kotatsu の claude を表示" style="width: 100%; display: flex; align-items: center; gap: 12px; padding: 8px; background: var(--mio-bg); border: 1px solid var(--mio); border-radius: 6px; color: inherit; font: inherit; text-align: left">
-            <span aria-hidden="true" style="width: 44px; height: 44px; flex-shrink: 0; border-radius: 6px; background: var(--bg); display: flex; align-items: center; justify-content: center; color: var(--mio); font-size: 10px; white-space: nowrap">(・ω・)</span>
+        <button type="button" aria-current="true" aria-label="kotatsu の claude を表示" style="width: 100%; display: flex; align-items: center; gap: 12px; padding: 8px; background: var(--chara-bg); border: 1px solid var(--chara); border-radius: 6px; color: inherit; font: inherit; text-align: left">
+            <span aria-hidden="true" style="width: 44px; height: 44px; flex-shrink: 0; border-radius: 6px; background: var(--bg); display: flex; align-items: center; justify-content: center; color: var(--chara); font-size: 10px; white-space: nowrap">(-ω-)</span>
             <span style="display: flex; flex-direction: column; min-width: 0; flex: 1">
               <span style="display: flex; align-items: center; gap: 8px"><span style="min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 700">claude 1</span></span>
               <span style="font-size: 12px; color: var(--fg-muted); font-weight: 400; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">待機中</span>
@@ -98,27 +98,24 @@ a:hover { color: var(--link-hover); }
           <span style="flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">workflow <span style="font-weight: 400">⎇ feature/skwfl-2024</span></span><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"></path></svg>
         </button>
         <button type="button" aria-label="workflow の claude を表示" style="width: 100%; display: flex; align-items: center; gap: 12px; padding: 8px; background: var(--attention-bg); border: 1px solid var(--attention); border-radius: 6px; color: inherit; font: inherit; text-align: left">
-            <span aria-hidden="true" style="width: 44px; height: 44px; flex-shrink: 0; border-radius: 6px; background: var(--bg); display: flex; align-items: center; justify-content: center; color: var(--mio); font-size: 10px; white-space: nowrap">(・_・?)</span>
+            <span aria-hidden="true" style="width: 44px; height: 44px; flex-shrink: 0; border-radius: 6px; background: var(--bg); display: flex; align-items: center; justify-content: center; color: var(--chara); font-size: 10px; white-space: nowrap">(・_・)?</span>
             <span style="display: flex; flex-direction: column; min-width: 0; flex: 1">
               <span style="display: flex; align-items: center; gap: 8px"><span style="min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 700">dist の掃除</span></span>
               <span style="font-size: 12px; color: var(--attention); font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">許可待ち · Bash rm -rf dist</span>
             </span>
           </button>
         <button type="button" style="min-height: 32px; padding: 0 8px; background: transparent; border: 0; color: var(--fg-muted); font: inherit; font-size: 12px; text-align: left">+ claude を追加</button>
-      </li></ul><button type="button" style="margin: 12px 16px 0; min-height: 44px; background: transparent; border: 1px dashed var(--line-strong); border-radius: 6px; color: var(--fg-muted); font: inherit">+ プロジェクトを開く</button><figure aria-label="mio の立ち絵" style="margin: auto 0 0; padding: 16px; display: flex; flex-direction: column; align-items: center; gap: 12px; border-top: 1px solid var(--line)">
-        <p style="margin: 0; align-self: stretch; background: var(--bg-raised); border: 1px solid var(--line-strong); border-radius: 10px; padding: 10px 12px">先輩、今日は何からやりますか？</p>
-        <div style="width: 240px; height: 260px; border: 1px dashed var(--line-dashed); border-radius: 8px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; color: var(--mio)">
-          <span style="font-size: 32px; white-space: nowrap">(・ω・)</span>
-          <span style="font-size: 11px; color: var(--fg-muted)">[立ち絵 mio_idle.png]</span>
-        </div>
-        <figcaption style="display: flex; gap: 12px; align-items: baseline"><span style="color: var(--mio); font-weight: 700">mio</span><span style="font-size: 12px; color: var(--fg-muted)">kotatsu · 待機中</span></figcaption>
+      </li></ul><button type="button" style="margin: 12px 16px 0; min-height: 44px; background: transparent; border: 1px dashed var(--line-strong); border-radius: 6px; color: var(--fg-muted); font: inherit">+ プロジェクトを開く</button><figure aria-label="shizuku の立ち絵" style="margin: auto 0 0; padding: 16px; display: flex; flex-direction: column; align-items: center; gap: 12px; border-top: 1px solid var(--line)">
+        <p style="margin: 0; align-self: stretch; background: var(--bg-raised); border: 1px solid var(--line-strong); border-radius: 10px; padding: 10px 12px">……ん。今日は何やるの</p>
+        <img src="../characters/shizuku_idle.png" alt="膝を抱えて座り、眠そうにしているシズク" style="width: 240px; height: 260px; object-fit: contain">
+        <figcaption style="display: flex; gap: 12px; align-items: baseline"><span style="color: var(--chara); font-weight: 700">shizuku</span><span style="font-size: 12px; color: var(--fg-muted)">kotatsu · 待機中</span></figcaption>
       </figure>
     </aside>
     <main style="flex: 999 1 560px; min-width: 0; display: flex; flex-direction: column">
-      <section aria-label="kotatsu の mio のターミナル" style="flex: 1; display: flex; flex-direction: column; gap: 10px; padding: 16px 24px">
-        <p style="margin: 0; background: var(--bg-raised); padding: 2px 8px; color: var(--fg-muted)">❯ おはよう、今日はターミナルを複数にするよ</p><p style="margin: 0"><span style="color: var(--mio)">● </span>おはようございますっ、先輩！まず <a href="#" title="Zed で開く" style="text-underline-offset: 2px">src/components/Terminal.tsx</a> から見てみましょ！</p><div style="margin-top: auto; border-top: 1px solid var(--line); padding-top: 8px; display: flex; align-items: center; gap: 8px">
+      <section aria-label="kotatsu の shizuku のターミナル" style="flex: 1; display: flex; flex-direction: column; gap: 10px; padding: 16px 24px">
+        <p style="margin: 0; background: var(--bg-raised); padding: 2px 8px; color: var(--fg-muted)">❯ おはよう、今日はターミナルを複数にするよ</p><p style="margin: 0"><span style="color: var(--chara)">● </span>……おはよ。じゃ、まず <a href="#" title="Zed で開く" style="text-underline-offset: 2px">src/components/Terminal.tsx</a> から見よっか</p><div style="margin-top: auto; border-top: 1px solid var(--line); padding-top: 8px; display: flex; align-items: center; gap: 8px">
           <span>❯</span>
-          <input aria-label="mio に送る" style="flex: 1; min-width: 0; background: transparent; border: 0; color: inherit; font: inherit; outline: none">
+          <input aria-label="shizuku に送る" style="flex: 1; min-width: 0; background: transparent; border: 0; color: inherit; font: inherit; outline: none">
         </div>
         <p style="margin: 0; font-size: 12px; color: var(--fg-muted)">Opus 5.5 · ctx 4% · main</p>
       </section>
@@ -150,10 +147,10 @@ a:hover { color: var(--link-hover); }
           <span style="flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">kotatsu <span style="font-weight: 400">⎇ main</span></span><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"></path></svg>
         </button>
         <button type="button" aria-label="kotatsu の claude を表示" style="width: 100%; display: flex; align-items: center; gap: 12px; padding: 8px; background: transparent; border: 1px solid transparent; border-radius: 6px; color: inherit; font: inherit; text-align: left">
-            <span aria-hidden="true" style="width: 44px; height: 44px; flex-shrink: 0; border-radius: 6px; background: var(--bg); display: flex; align-items: center; justify-content: center; color: var(--mio); font-size: 10px; white-space: nowrap">(－_－)</span>
+            <span aria-hidden="true" style="width: 44px; height: 44px; flex-shrink: 0; border-radius: 6px; background: var(--bg); display: flex; align-items: center; justify-content: center; color: var(--chara); font-size: 10px; white-space: nowrap">(｡-_-｡)</span>
             <span style="display: flex; flex-direction: column; min-width: 0; flex: 1">
               <span style="display: flex; align-items: center; gap: 8px"><span style="min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 700">PTY のテスト追加</span></span>
-              <span style="font-size: 12px; color: var(--mio-soft); font-weight: 400; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">⠙ 考え中… 4s</span>
+              <span style="font-size: 12px; color: var(--chara-soft); font-weight: 400; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">⠙ 考え中… 4s</span>
             </span>
           </button>
         <button type="button" style="min-height: 32px; padding: 0 8px; background: transparent; border: 0; color: var(--fg-muted); font: inherit; font-size: 12px; text-align: left">+ claude を追加</button>
@@ -161,28 +158,28 @@ a:hover { color: var(--link-hover); }
         <button type="button" aria-expanded="true" style="width: 100%; min-height: 32px; display: flex; align-items: center; gap: 8px; padding: 0 10px; background: var(--group-2); color: var(--bg); border: 0; border-radius: 6px; font: inherit; font-weight: 700; text-align: left">
           <span style="flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">workflow <span style="font-weight: 400">⎇ feature/skwfl-2024</span></span><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"></path></svg>
         </button>
-        <button type="button" aria-current="true" aria-label="workflow の claude を表示" style="width: 100%; display: flex; align-items: center; gap: 12px; padding: 8px; background: var(--mio-bg); border: 1px solid var(--mio); border-radius: 6px; color: inherit; font: inherit; text-align: left">
-            <span aria-hidden="true" style="width: 44px; height: 44px; flex-shrink: 0; border-radius: 6px; background: var(--bg); display: flex; align-items: center; justify-content: center; color: var(--mio); font-size: 10px; white-space: nowrap">(＾▽＾)</span>
+        <button type="button" aria-current="true" aria-label="workflow の claude を表示" style="width: 100%; display: flex; align-items: center; gap: 12px; padding: 8px; background: var(--chara-bg); border: 1px solid var(--chara); border-radius: 6px; color: inherit; font: inherit; text-align: left">
+            <span aria-hidden="true" style="width: 44px; height: 44px; flex-shrink: 0; border-radius: 6px; background: var(--bg); display: flex; align-items: center; justify-content: center; color: var(--chara); font-size: 10px; white-space: nowrap">(´-ω-`)</span>
             <span style="display: flex; flex-direction: column; min-width: 0; flex: 1">
               <span style="display: flex; align-items: center; gap: 8px"><span style="min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 700">ワークフロー削除の原因調査</span></span>
-              <span style="font-size: 12px; color: var(--mio-soft); font-weight: 400; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">話し中</span>
+              <span style="font-size: 12px; color: var(--chara-soft); font-weight: 400; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">話し中</span>
             </span>
           </button>
         <button type="button" style="min-height: 32px; padding: 0 8px; background: transparent; border: 0; color: var(--fg-muted); font: inherit; font-size: 12px; text-align: left">+ claude を追加</button>
-      </li></ul><button type="button" style="margin: 12px 16px 0; min-height: 44px; background: transparent; border: 1px dashed var(--line-strong); border-radius: 6px; color: var(--fg-muted); font: inherit">+ プロジェクトを開く</button><figure aria-label="mio の立ち絵" style="margin: auto 0 0; padding: 16px; display: flex; flex-direction: column; align-items: center; gap: 12px; border-top: 1px solid var(--line)">
-        <p style="margin: 0; align-self: stretch; background: var(--bg-raised); border: 1px solid var(--line-strong); border-radius: 10px; padding: 10px 12px">原因わかりました先輩っ！</p>
-        <div style="width: 240px; height: 260px; border: 1px dashed var(--mio); border-radius: 8px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; color: var(--mio)">
-          <span class="talking" style="font-size: 32px; white-space: nowrap">(＾▽＾)</span>
-          <span style="font-size: 11px; color: var(--fg-muted)">[立ち絵 mio_talking.png]</span>
+      </li></ul><button type="button" style="margin: 12px 16px 0; min-height: 44px; background: transparent; border: 1px dashed var(--line-strong); border-radius: 6px; color: var(--fg-muted); font: inherit">+ プロジェクトを開く</button><figure aria-label="shizuku の立ち絵" style="margin: auto 0 0; padding: 16px; display: flex; flex-direction: column; align-items: center; gap: 12px; border-top: 1px solid var(--line)">
+        <p style="margin: 0; align-self: stretch; background: var(--bg-raised); border: 1px solid var(--line-strong); border-radius: 10px; padding: 10px 12px">……わかったよ、原因。</p>
+        <div style="width: 240px; height: 260px; border: 1px dashed var(--chara); border-radius: 8px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; color: var(--chara)">
+          <span class="talking" style="font-size: 32px; white-space: nowrap">(´-ω-`)</span>
+          <span style="font-size: 11px; color: var(--fg-muted)">[立ち絵 shizuku_talking.png]</span>
         </div>
-        <figcaption style="display: flex; gap: 12px; align-items: baseline"><span style="color: var(--mio); font-weight: 700">mio</span><span style="font-size: 12px; color: var(--fg-muted)">workflow · 話し中</span></figcaption>
+        <figcaption style="display: flex; gap: 12px; align-items: baseline"><span style="color: var(--chara); font-weight: 700">shizuku</span><span style="font-size: 12px; color: var(--fg-muted)">workflow · 話し中</span></figcaption>
       </figure>
     </aside>
     <main style="flex: 999 1 560px; min-width: 0; display: flex; flex-direction: column">
-      <section aria-label="workflow の mio のターミナル" style="flex: 1; display: flex; flex-direction: column; gap: 10px; padding: 16px 24px">
-        <p style="margin: 0; background: var(--bg-raised); padding: 2px 8px; color: var(--fg-muted)">❯ ワークフローを消すと実行履歴だけ消える原因を調べて</p><p style="margin: 0"><span style="color: var(--mio)">● </span>原因わかりました先輩っ！<a href="#" title="Zed で開く" style="text-underline-offset: 2px">apps/api/src/models/deleteWorkflow.ts:58</a> で、内側のトランザクションが IAM API を呼ぶ前にコミットされちゃってるんです。だから IAM で失敗すると</p><div style="margin-top: auto; border-top: 1px solid var(--line); padding-top: 8px; display: flex; align-items: center; gap: 8px">
+      <section aria-label="workflow の shizuku のターミナル" style="flex: 1; display: flex; flex-direction: column; gap: 10px; padding: 16px 24px">
+        <p style="margin: 0; background: var(--bg-raised); padding: 2px 8px; color: var(--fg-muted)">❯ ワークフローを消すと実行履歴だけ消える原因を調べて</p><p style="margin: 0"><span style="color: var(--chara)">● </span>……わかったよ、原因。<a href="#" title="Zed で開く" style="text-underline-offset: 2px">apps/api/src/models/deleteWorkflow.ts:58</a> で、内側のトランザクションが IAM API を呼ぶ前にコミットされてる。だから IAM で失敗すると</p><div style="margin-top: auto; border-top: 1px solid var(--line); padding-top: 8px; display: flex; align-items: center; gap: 8px">
           <span>❯</span>
-          <input aria-label="mio に送る" style="flex: 1; min-width: 0; background: transparent; border: 0; color: inherit; font: inherit; outline: none">
+          <input aria-label="shizuku に送る" style="flex: 1; min-width: 0; background: transparent; border: 0; color: inherit; font: inherit; outline: none">
         </div>
         <p style="margin: 0; font-size: 12px; color: var(--fg-muted)">Opus 5.5 · ctx 4% · feature/skwfl-2024</p>
       </section>
@@ -214,10 +211,10 @@ a:hover { color: var(--link-hover); }
           <span style="flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">kotatsu <span style="font-weight: 400">⎇ main</span></span><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"></path></svg>
         </button>
         <button type="button" aria-label="kotatsu の claude を表示" style="width: 100%; display: flex; align-items: center; gap: 12px; padding: 8px; background: transparent; border: 1px solid transparent; border-radius: 6px; color: inherit; font: inherit; text-align: left">
-            <span aria-hidden="true" style="width: 44px; height: 44px; flex-shrink: 0; border-radius: 6px; background: var(--bg); display: flex; align-items: center; justify-content: center; color: var(--mio); font-size: 10px; white-space: nowrap">(＾ω＾)</span>
+            <span aria-hidden="true" style="width: 44px; height: 44px; flex-shrink: 0; border-radius: 6px; background: var(--bg); display: flex; align-items: center; justify-content: center; color: var(--chara); font-size: 10px; white-space: nowrap">(-_-)b</span>
             <span style="display: flex; flex-direction: column; min-width: 0; flex: 1">
-              <span style="display: flex; align-items: center; gap: 8px"><span style="min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 700">PTY のテスト追加</span><span style="margin-left: auto; padding: 0 6px; border-radius: 8px; background: var(--mio); color: var(--bg); font-size: 11px; font-weight: 700">完了</span></span>
-              <span style="font-size: 12px; color: var(--fg); font-weight: 400; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">「テスト通りました！」</span>
+              <span style="display: flex; align-items: center; gap: 8px"><span style="min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 700">PTY のテスト追加</span><span style="margin-left: auto; padding: 0 6px; border-radius: 8px; background: var(--chara); color: var(--bg); font-size: 11px; font-weight: 700">完了</span></span>
+              <span style="font-size: 12px; color: var(--fg); font-weight: 400; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">「テスト通ったよ」</span>
             </span>
           </button>
         <button type="button" style="min-height: 32px; padding: 0 8px; background: transparent; border: 0; color: var(--fg-muted); font: inherit; font-size: 12px; text-align: left">+ claude を追加</button>
@@ -225,40 +222,37 @@ a:hover { color: var(--link-hover); }
         <button type="button" aria-expanded="true" style="width: 100%; min-height: 32px; display: flex; align-items: center; gap: 8px; padding: 0 10px; background: var(--group-2); color: var(--bg); border: 0; border-radius: 6px; font: inherit; font-weight: 700; text-align: left">
           <span style="flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">workflow <span style="font-weight: 400">⎇ feature/skwfl-2024</span></span><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"></path></svg>
         </button>
-        <button type="button" aria-current="true" aria-label="workflow の claude を表示" style="width: 100%; display: flex; align-items: center; gap: 12px; padding: 8px; background: var(--mio-bg); border: 1px solid var(--mio); border-radius: 6px; color: inherit; font: inherit; text-align: left">
-            <span aria-hidden="true" style="width: 44px; height: 44px; flex-shrink: 0; border-radius: 6px; background: var(--bg); display: flex; align-items: center; justify-content: center; color: var(--mio); font-size: 10px; white-space: nowrap">(•̀ᴗ•́)و</span>
+        <button type="button" aria-current="true" aria-label="workflow の claude を表示" style="width: 100%; display: flex; align-items: center; gap: 12px; padding: 8px; background: var(--chara-bg); border: 1px solid var(--chara); border-radius: 6px; color: inherit; font: inherit; text-align: left">
+            <span aria-hidden="true" style="width: 44px; height: 44px; flex-shrink: 0; border-radius: 6px; background: var(--bg); display: flex; align-items: center; justify-content: center; color: var(--chara); font-size: 10px; white-space: nowrap">(¬_¬)</span>
             <span style="display: flex; flex-direction: column; min-width: 0; flex: 1">
               <span style="display: flex; align-items: center; gap: 8px"><span style="min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 700">削除処理の修正とテスト</span></span>
-              <span style="font-size: 12px; color: var(--mio-soft); font-weight: 400; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">⠙ Bash yarn test deleteWorkflow</span>
+              <span style="font-size: 12px; color: var(--chara-soft); font-weight: 400; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">⠙ Bash yarn test deleteWorkflow</span>
             </span>
           </button>
         <button type="button" aria-label="workflow の claude を表示" style="width: 100%; display: flex; align-items: center; gap: 12px; padding: 8px; background: transparent; border: 1px solid transparent; border-radius: 6px; color: inherit; font: inherit; text-align: left">
-            <span aria-hidden="true" style="width: 44px; height: 44px; flex-shrink: 0; border-radius: 6px; background: var(--bg); display: flex; align-items: center; justify-content: center; color: var(--mio); font-size: 10px; white-space: nowrap">(・ω・)</span>
+            <span aria-hidden="true" style="width: 44px; height: 44px; flex-shrink: 0; border-radius: 6px; background: var(--bg); display: flex; align-items: center; justify-content: center; color: var(--chara); font-size: 10px; white-space: nowrap">(-ω-)</span>
             <span style="display: flex; flex-direction: column; min-width: 0; flex: 1">
               <span style="display: flex; align-items: center; gap: 8px"><span style="min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 700">IAM クライアントの調査</span></span>
               <span style="font-size: 12px; color: var(--fg-muted); font-weight: 400; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">待機中</span>
             </span>
           </button>
         <button type="button" style="min-height: 32px; padding: 0 8px; background: transparent; border: 0; color: var(--fg-muted); font: inherit; font-size: 12px; text-align: left">+ claude を追加</button>
-      </li></ul><button type="button" style="margin: 12px 16px 0; min-height: 44px; background: transparent; border: 1px dashed var(--line-strong); border-radius: 6px; color: var(--fg-muted); font: inherit">+ プロジェクトを開く</button><figure aria-label="mio の立ち絵" style="margin: auto 0 0; padding: 16px; display: flex; flex-direction: column; align-items: center; gap: 12px; border-top: 1px solid var(--line)">
-        <p style="margin: 0; align-self: stretch; background: var(--bg-raised); border: 1px solid var(--line-strong); border-radius: 10px; padding: 10px 12px">テスト回してます、ちょっと待っててくださいっ！</p>
-        <div class="bob" style="width: 240px; height: 260px; border: 1px dashed var(--mio); border-radius: 8px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; color: var(--mio)">
-          <span style="font-size: 32px; white-space: nowrap">(•̀ᴗ•́)و</span>
-          <span style="font-size: 11px; color: var(--fg-muted)">[立ち絵 mio_working.png]</span>
-        </div>
-        <figcaption style="display: flex; gap: 12px; align-items: baseline"><span style="color: var(--mio); font-weight: 700">mio</span><span style="font-size: 12px; color: var(--fg-muted)">workflow · 作業中</span></figcaption>
+      </li></ul><button type="button" style="margin: 12px 16px 0; min-height: 44px; background: transparent; border: 1px dashed var(--line-strong); border-radius: 6px; color: var(--fg-muted); font: inherit">+ プロジェクトを開く</button><figure aria-label="shizuku の立ち絵" style="margin: auto 0 0; padding: 16px; display: flex; flex-direction: column; align-items: center; gap: 12px; border-top: 1px solid var(--line)">
+        <p style="margin: 0; align-self: stretch; background: var(--bg-raised); border: 1px solid var(--line-strong); border-radius: 10px; padding: 10px 12px">テスト回してる。ちょっと待ってて</p>
+        <img src="../characters/shizuku_working.png" alt="ノートパソコンでキーボードを打っているシズク" style="width: 240px; height: 260px; object-fit: contain">
+        <figcaption style="display: flex; gap: 12px; align-items: baseline"><span style="color: var(--chara); font-weight: 700">shizuku</span><span style="font-size: 12px; color: var(--fg-muted)">workflow · 作業中</span></figcaption>
       </figure>
     </aside>
     <main style="flex: 999 1 560px; min-width: 0; display: flex; flex-direction: column">
-      <section aria-label="workflow の mio のターミナル" style="flex: 1; display: flex; flex-direction: column; gap: 10px; padding: 16px 24px">
-        <p style="margin: 0; background: var(--bg-raised); padding: 2px 8px; color: var(--fg-muted)">❯ 直してテストも回しておいて</p><p style="margin: 0"><span style="color: var(--mio)">● </span>任せてくださいっ！IAM の呼び出しをトランザクションの内側に移します！</p><ul style="list-style: none; margin: 0; padding: 0 0 0 16px">
+      <section aria-label="workflow の shizuku のターミナル" style="flex: 1; display: flex; flex-direction: column; gap: 10px; padding: 16px 24px">
+        <p style="margin: 0; background: var(--bg-raised); padding: 2px 8px; color: var(--fg-muted)">❯ 直してテストも回しておいて</p><p style="margin: 0"><span style="color: var(--chara)">● </span>……ん、やっとく。IAM の呼び出しをトランザクションの内側に移すね</p><ul style="list-style: none; margin: 0; padding: 0 0 0 16px">
           <li><span style="color: var(--ok)">✓ </span><span style="color: var(--fg-muted)">Read </span><a href="#" title="Zed で開く" style="text-underline-offset: 2px">apps/api/src/models/deleteWorkflow.ts</a></li>
           <li><span style="color: var(--ok)">✓ </span><span style="color: var(--fg-muted)">Edit </span><a href="#" title="Zed で開く" style="text-underline-offset: 2px">apps/api/src/models/deleteWorkflow.ts:58</a> <span style="color: var(--ok)">+6</span> <span style="color: var(--error)">-4</span></li>
-          <li><span style="color: var(--mio)">⠙ </span><span style="color: var(--fg-muted)">Bash </span>yarn test deleteWorkflow</li>
+          <li><span style="color: var(--chara)">⠙ </span><span style="color: var(--fg-muted)">Bash </span>yarn test deleteWorkflow</li>
           <li style="padding-left: 16px; color: var(--fg-muted)">⎿ ✓ deleteWorkflow.test.ts (6 tests)</li>
         </ul><div style="margin-top: auto; border-top: 1px solid var(--line); padding-top: 8px; display: flex; align-items: center; gap: 8px">
           <span>❯</span>
-          <input aria-label="mio に送る" placeholder="作業中も話しかけられます" style="flex: 1; min-width: 0; background: transparent; border: 0; color: inherit; font: inherit; outline: none">
+          <input aria-label="shizuku に送る" placeholder="作業中も話しかけられます" style="flex: 1; min-width: 0; background: transparent; border: 0; color: inherit; font: inherit; outline: none">
         </div>
         <p style="margin: 0; font-size: 12px; color: var(--fg-muted)">Opus 5.5 · ctx 4% · feature/skwfl-2024</p>
       </section>
@@ -302,25 +296,22 @@ a:hover { color: var(--link-hover); }
           <span style="flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">workflow <span style="font-weight: 400">⎇ feature/skwfl-2024</span></span><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"></path></svg>
         </button>
         <button type="button" aria-label="workflow の claude を表示" style="width: 100%; display: flex; align-items: center; gap: 12px; padding: 8px; background: transparent; border: 1px solid transparent; border-radius: 6px; color: inherit; font: inherit; text-align: left">
-            <span aria-hidden="true" style="width: 44px; height: 44px; flex-shrink: 0; border-radius: 6px; background: var(--bg); display: flex; align-items: center; justify-content: center; color: var(--mio); font-size: 10px; white-space: nowrap">(・ω・)</span>
+            <span aria-hidden="true" style="width: 44px; height: 44px; flex-shrink: 0; border-radius: 6px; background: var(--bg); display: flex; align-items: center; justify-content: center; color: var(--chara); font-size: 10px; white-space: nowrap">(-ω-)</span>
             <span style="display: flex; flex-direction: column; min-width: 0; flex: 1">
               <span style="display: flex; align-items: center; gap: 8px"><span style="min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 700">claude 1</span></span>
               <span style="font-size: 12px; color: var(--fg-muted); font-weight: 400; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">待機中</span>
             </span>
           </button>
         <button type="button" style="min-height: 32px; padding: 0 8px; background: transparent; border: 0; color: var(--fg-muted); font: inherit; font-size: 12px; text-align: left">+ claude を追加</button>
-      </li></ul><button type="button" style="margin: 12px 16px 0; min-height: 44px; background: transparent; border: 1px dashed var(--line-strong); border-radius: 6px; color: var(--fg-muted); font: inherit">+ プロジェクトを開く</button><figure aria-label="mio の立ち絵" style="margin: auto 0 0; padding: 16px; display: flex; flex-direction: column; align-items: center; gap: 12px; border-top: 1px solid var(--line)">
-        <p style="margin: 0; align-self: stretch; background: var(--bg-raised); border: 1px solid var(--line-strong); border-radius: 10px; padding: 10px 12px">……ごめんなさい先輩、止まっちゃいました</p>
-        <div style="width: 240px; height: 260px; border: 1px dashed var(--error); border-radius: 8px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; color: var(--error)">
-          <span style="font-size: 32px; white-space: nowrap">(×_×)</span>
-          <span style="font-size: 11px; color: var(--fg-muted)">[立ち絵 mio_dead.png]</span>
-        </div>
-        <figcaption style="display: flex; gap: 12px; align-items: baseline"><span style="color: var(--mio); font-weight: 700">mio</span><span style="font-size: 12px; color: var(--fg-muted)">kotatsu · 停止</span></figcaption>
+      </li></ul><button type="button" style="margin: 12px 16px 0; min-height: 44px; background: transparent; border: 1px dashed var(--line-strong); border-radius: 6px; color: var(--fg-muted); font: inherit">+ プロジェクトを開く</button><figure aria-label="shizuku の立ち絵" style="margin: auto 0 0; padding: 16px; display: flex; flex-direction: column; align-items: center; gap: 12px; border-top: 1px solid var(--line)">
+        <p style="margin: 0; align-self: stretch; background: var(--bg-raised); border: 1px solid var(--line-strong); border-radius: 10px; padding: 10px 12px">……ごめん、落ちた</p>
+        <img src="../characters/shizuku_dead.png" alt="床に突っ伏して目を回しているシズク" style="width: 240px; height: 260px; object-fit: contain">
+        <figcaption style="display: flex; gap: 12px; align-items: baseline"><span style="color: var(--chara); font-weight: 700">shizuku</span><span style="font-size: 12px; color: var(--fg-muted)">kotatsu · 停止</span></figcaption>
       </figure>
     </aside>
     <main style="flex: 999 1 560px; min-width: 0; display: flex; flex-direction: column">
-      <section aria-label="kotatsu の mio のターミナル" style="flex: 1; display: flex; flex-direction: column; gap: 10px; padding: 16px 24px">
-        <p style="margin: 0; background: var(--bg-raised); padding: 2px 8px; color: var(--fg-muted)">❯ PTY のテストも書いておいて</p><p style="margin: 0"><span style="color: var(--mio)">● </span>はいっ！</p><p style="margin: 0; color: var(--error)">Error: rate limit exceeded</p>
+      <section aria-label="kotatsu の shizuku のターミナル" style="flex: 1; display: flex; flex-direction: column; gap: 10px; padding: 16px 24px">
+        <p style="margin: 0; background: var(--bg-raised); padding: 2px 8px; color: var(--fg-muted)">❯ PTY のテストも書いておいて</p><p style="margin: 0"><span style="color: var(--chara)">● </span>……ん</p><p style="margin: 0; color: var(--error)">Error: rate limit exceeded</p>
         
       </section>
       <section aria-label="kotatsu の自分のターミナル" style="height: 220px; display: flex; flex-direction: column; border-top: 1px solid var(--line); background: var(--bg-panel)">
@@ -370,28 +361,28 @@ a:hover { color: var(--link-hover); }
       </div>
       <h2 style="margin: 0; padding: 8px 16px 4px; font-size: 11px; font-weight: 700; color: var(--fg-muted); letter-spacing: 0.08em; border-top: 1px solid var(--line)">GRAPH</h2>
       <ol style="list-style: none; margin: 0; padding: 0 16px 8px; font-size: 12px; line-height: 1.8">
-        <li style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis"><span style="color: var(--mio)">●  </span><span style="padding: 0 4px; border-radius: 3px; background: var(--mio-bg); color: var(--mio)">HEAD</span> refactor: 削除処理を整理</li>
-        <li style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis"><span style="color: var(--mio)">●  </span>test: 削除のテストを追加</li>
-        <li style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis"><span style="color: var(--mio)">│ </span><span style="color: var(--group-1)">● </span><span style="padding: 0 4px; border-radius: 3px; background: var(--bg-raised); color: var(--group-1)">main</span> chore: 依存更新</li>
-        <li style="white-space: nowrap; color: var(--fg-muted)"><span style="color: var(--mio)">├─</span><span style="color: var(--group-1)">╯</span></li>
+        <li style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis"><span style="color: var(--chara)">●  </span><span style="padding: 0 4px; border-radius: 3px; background: var(--chara-bg); color: var(--chara)">HEAD</span> refactor: 削除処理を整理</li>
+        <li style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis"><span style="color: var(--chara)">●  </span>test: 削除のテストを追加</li>
+        <li style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis"><span style="color: var(--chara)">│ </span><span style="color: var(--group-1)">● </span><span style="padding: 0 4px; border-radius: 3px; background: var(--bg-raised); color: var(--group-1)">main</span> chore: 依存更新</li>
+        <li style="white-space: nowrap; color: var(--fg-muted)"><span style="color: var(--chara)">├─</span><span style="color: var(--group-1)">╯</span></li>
         <li style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--fg-muted)">●  feat: ワークフロー削除 API</li>
-      </ol><figure aria-label="mio の立ち絵" style="margin: auto 0 0; padding: 12px 16px 16px; display: flex; align-items: flex-end; gap: 12px; border-top: 1px solid var(--line)">
-        <div style="width: 96px; height: 112px; flex-shrink: 0; border: 1px dashed var(--line-dashed); border-radius: 8px; display: flex; align-items: center; justify-content: center; color: var(--mio); font-size: 16px; white-space: nowrap">(・ω・)</div>
+      </ol><figure aria-label="shizuku の立ち絵" style="margin: auto 0 0; padding: 12px 16px 16px; display: flex; align-items: flex-end; gap: 12px; border-top: 1px solid var(--line)">
+        <img src="../characters/shizuku_idle.png" alt="膝を抱えて座り、眠そうにしているシズク" style="width: 96px; height: 104px; flex-shrink: 0; object-fit: contain">
         <figcaption style="flex: 1; display: flex; flex-direction: column; gap: 6px">
-          <p style="margin: 0; background: var(--bg-raised); border: 1px solid var(--line-strong); border-radius: 10px; padding: 8px 10px">コミットまとめましょうか？</p>
-          <span style="font-size: 12px; color: var(--fg-muted)"><span style="color: var(--mio); font-weight: 700">mio</span> · 待機中</span>
+          <p style="margin: 0; background: var(--bg-raised); border: 1px solid var(--line-strong); border-radius: 10px; padding: 8px 10px">……コミット、まとめとく？</p>
+          <span style="font-size: 12px; color: var(--fg-muted)"><span style="color: var(--chara); font-weight: 700">shizuku</span> · 待機中</span>
         </figcaption>
       </figure>
     </aside>
     <main style="flex: 999 1 560px; min-width: 0; display: flex; flex-direction: column">
-      <section aria-label="workflow の mio のターミナル" style="flex: 1; display: flex; flex-direction: column; gap: 10px; padding: 16px 24px">
+      <section aria-label="workflow の shizuku のターミナル" style="flex: 1; display: flex; flex-direction: column; gap: 10px; padding: 16px 24px">
         <p style="margin: 0; background: var(--bg-raised); padding: 2px 8px; color: var(--fg-muted)">❯ 直してテストも回しておいて</p><ul style="list-style: none; margin: 0; padding: 0 0 0 16px">
           <li><span style="color: var(--ok)">✓ </span><span style="color: var(--fg-muted)">Edit </span><a href="#" title="Zed で開く" style="text-underline-offset: 2px">apps/api/src/models/deleteWorkflow.ts:58</a> <span style="color: var(--ok)">+6</span> <span style="color: var(--error)">-4</span></li>
           <li><span style="color: var(--ok)">✓ </span><span style="color: var(--fg-muted)">Write </span><a href="#" title="Zed で開く" style="text-underline-offset: 2px">apps/api/src/models/deleteWorkflow.test.ts</a> <span style="color: var(--ok)">+48</span></li>
           <li><span style="color: var(--ok)">✓ </span><span style="color: var(--fg-muted)">Bash </span>yarn test deleteWorkflow <span style="color: var(--fg-muted)">(10 passed)</span></li>
-        </ul><p style="margin: 0"><span style="color: var(--mio)">● </span>テスト全部通りましたっ！変更は 2 ファイルです。<a href="#" title="Zed で開く" style="text-underline-offset: 2px">iam.ts</a> の変更は先輩のですよね？そっちは外しておきますね！</p><div style="margin-top: auto; border-top: 1px solid var(--line); padding-top: 8px; display: flex; align-items: center; gap: 8px">
+        </ul><p style="margin: 0"><span style="color: var(--chara)">● </span>テスト全部通った。変更は 2 ファイル。<a href="#" title="Zed で開く" style="text-underline-offset: 2px">iam.ts</a> の変更はキミのでしょ。そっちは外しとく</p><div style="margin-top: auto; border-top: 1px solid var(--line); padding-top: 8px; display: flex; align-items: center; gap: 8px">
           <span>❯</span>
-          <input aria-label="mio に送る" style="flex: 1; min-width: 0; background: transparent; border: 0; color: inherit; font: inherit; outline: none">
+          <input aria-label="shizuku に送る" style="flex: 1; min-width: 0; background: transparent; border: 0; color: inherit; font: inherit; outline: none">
         </div>
         <p style="margin: 0; font-size: 12px; color: var(--fg-muted)">Opus 5.5 · ctx 4% · feature/skwfl-2024</p>
       </section>
@@ -408,10 +399,15 @@ a:hover { color: var(--link-hover); }
 <section class="spec" aria-labelledby="decided">
   <h2 id="decided">決まったこと</h2>
   <ul>
-    <li>キャラクターはアプリ全体で mio 1 人。1 つのプロジェクトで claude をいくつでも開ける（各グループの「+ claude を追加」）。同じディレクトリで動くので、編集がぶつかる作業は使う側が git worktree などで分ける。アプリは作業場所を分けない。</li>
-    <li>左パネルの「プロジェクト」タブは、プロジェクトを色付きの見出しでグループにまとめ、折りたためる。グループの中にそのプロジェクトの claude が並ぶ。各行には claude が付けるターミナルのタイトル（作業内容の要約）を出し、届くまでは「claude 1」のように番号を出す。キャラは 1 人なので、行に mio とは書かない。</li>
+    <li>キャラクターはアプリ全体で shizuku 1 人。1 つのプロジェクトで claude をいくつでも開ける（各グループの「+ claude を追加」）。同じディレクトリで動くので、編集がぶつかる作業は使う側が git worktree などで分ける。アプリは作業場所を分けない。</li>
+    <li>左パネルの「プロジェクト」タブは、プロジェクトを色付きの見出しでグループにまとめ、折りたためる。グループの中にそのプロジェクトの claude が並ぶ。各行には claude が付けるターミナルのタイトル（作業内容の要約）を出し、届くまでは「claude 1」のように番号を出す。キャラは 1 人なので、行に shizuku とは書かない。</li>
     <li>左パネルで選んだ claude が右側に出る。その claude のプロジェクトが「選択中のプロジェクト」になり、下部パネルと Git タブは選択中のプロジェクトのもの、立ち絵と吹き出しは選んだ claude のものに切り替わる。</li>
-    <li>プロジェクトは「+ プロジェクトを開く」でフォルダを選んで追加する。</li>
+    <li>プロジェクトは「+ プロジェクトを開く」でフォルダを選んで追加する。すでに開いているフォルダを選んだときは、そのプロジェクトに切り替えるだけで、グループは増やさない。</li>
+    <li>プロジェクトはグループ見出しの右端の × で閉じる。中の claude と自分用ターミナルもすべて閉じ、作業中の claude があれば確認を出す。</li>
+    <li>claude をすべて閉じても、そのプロジェクトに留まる（自分用ターミナルは残り、「+ claude を追加」で開き直せる）。</li>
+    <li>サイドバー右上の「キャラ オン／オフ」で、これから開く claude にペルソナを付けるかを選ぶ（選択は次回の起動でも使う）。オフで開いた claude には一覧に「キャラなし」の印を出す。キャラ付けでエージェントの性能が落ちるという研究があるため、大事な作業ではキャラを外せるようにする。ペルソナ自体にも、口調は会話の文だけに使い、技術的な説明や不確かなことは省略しないと書いておく。</li>
+    <li>起動直後でプロジェクトがなくても、キャラクターは左下にいて、あいさつの吹き出しを出す。</li>
+    <li>立ち絵は「立ち絵」と「顔文字」の 2 つの表示を切り替えられる（立ち絵の下のリンク）。職場などで立ち絵を出したくないとき用で、選んだ表示は次回の起動でも使う。</li>
     <li>右側の claude 欄と下部パネルは、どちらも xterm.js の本物のターミナル。モックに描いた会話・ツール実行・ステータス行は claude（または zsh）自身の出力であり、アプリ側では描画しない。</li>
     <li>アプリが描くのは、最上部のバー、左パネル（プロジェクト一覧・状態・立ち絵・吹き出し・Git タブ）、下部パネルのタブ列だけ。</li>
     <li>状態と表示の対応は次の表のとおり。状態は hook と PTY 出力から決める。</li>
@@ -419,7 +415,7 @@ a:hover { color: var(--link-hover); }
   <table>
     <thead><tr><th>状態</th><th>きっかけ</th><th>表示</th><th>立ち絵</th><th>モック</th></tr></thead>
     <tbody>
-      <tr><td>idle</td><td>起動直後</td><td>待機中</td><td>mio_idle.png</td><td>1（kotatsu）</td></tr><tr><td>thinking</td><td>UserPromptSubmit / PostToolUse</td><td>考え中… と、考え始めてからの経過秒数</td><td>mio_thinking.png</td><td>2（kotatsu）</td></tr><tr><td>talking</td><td>未定（決めたいこと参照）</td><td>話し中</td><td>mio_talking.png</td><td>2（workflow）</td></tr><tr><td>working</td><td>PreToolUse</td><td>実行中のツール名と引数（tool_input）。長い引数は末尾を省略する</td><td>mio_working.png</td><td>3（workflow）</td></tr><tr><td>waiting</td><td>Notification</td><td>許可待ち。一覧の行を attention 色の枠と背景で目立たせる</td><td>mio_waiting.png</td><td>1（workflow）</td></tr><tr><td>done</td><td>Stop</td><td>transcript 末尾の発言を吹き出しに出す。一覧の行に「完了」バッジを付け、その claude を選んだら消す</td><td>mio_done.png</td><td>3（kotatsu）</td></tr><tr><td>dead</td><td>プロセス終了</td><td>一覧の行に「停止 (exit コード)」を error 色で出すだけ。再起動などの操作は持たない</td><td>mio_dead.png</td><td>4（kotatsu）</td></tr>
+      <tr><td>idle</td><td>起動直後</td><td>待機中</td><td>shizuku_idle.png</td><td>1（kotatsu）</td></tr><tr><td>thinking</td><td>UserPromptSubmit / PostToolUse</td><td>考え中… と、考え始めてからの経過秒数</td><td>shizuku_thinking.png</td><td>2（kotatsu）</td></tr><tr><td>talking</td><td>未定（決めたいこと参照）</td><td>話し中</td><td>shizuku_talking.png</td><td>2（workflow）</td></tr><tr><td>working</td><td>PreToolUse</td><td>実行中のツール名と引数（tool_input）。長い引数は末尾を省略する</td><td>shizuku_working.png</td><td>3（workflow）</td></tr><tr><td>waiting</td><td>Notification</td><td>許可待ち。一覧の行を attention 色の枠と背景で目立たせる</td><td>shizuku_waiting.png</td><td>1（workflow）</td></tr><tr><td>done</td><td>Stop</td><td>transcript 末尾の発言を吹き出しに出す。一覧の行に「完了」バッジを付け、その claude を選んだら消す</td><td>shizuku_done.png</td><td>3（kotatsu）</td></tr><tr><td>dead</td><td>プロセス終了</td><td>一覧の行に「停止 (exit コード)」を error 色で出すだけ。再起動などの操作は持たない</td><td>shizuku_dead.png</td><td>4（kotatsu）</td></tr>
     </tbody>
   </table>
   <ul style="margin-top: 16px">
@@ -454,7 +450,7 @@ a:hover { color: var(--link-hover); }
       <tr><td>waiting のときに、一覧の強調に加えて macOS の通知も出すか</td><td>一覧の強調のみ</td><td class="owner">オーナー</td></tr>
       <tr><td>talking（話し中）をどう判定するか。「thinking 中に PTY 出力がある」では、claude が考え中にもスピナーを描き続けるため常に talking になってしまう</td><td>モック 2 で話し中を表示。実装では未対応</td><td class="owner">オーナー</td></tr>
       <tr><td>最上部のバーに何を出すか</td><td>選択中のプロジェクトの色・名前・ブランチ</td><td class="owner">オーナー</td></tr>
-      <tr><td>done 以外の状態のときに、吹き出しに何を出すか</td><td>実装では、直前の返答（Stop の last_assistant_message）を次の返答まで出し続ける。まだ返答がなければ吹き出しを出さない</td><td class="owner">オーナー</td></tr>
+      <tr><td>done 以外の状態のときに、吹き出しに何を出すか</td><td>実装では、直前の返答（Stop の last_assistant_message）を次の返答まで出し続ける。まだ返答がなければ、キャラクターのあいさつを出す</td><td class="owner">オーナー</td></tr>
       <tr><td>保留: ターミナルの日本語の字間。xterm.js は日本語 1 文字に 2 マスを割り当てるが、Fira Code や Menlo には日本語がなく、借りてきた文字が 2 マスより細いため字間が空く。Firge のように日本語が英数字のちょうど 2 倍幅のフォントにすれば消える。今は気にならないので見送り</td><td>Menlo</td><td class="owner">オーナー</td></tr>
       <tr><td>保留: dead から再起動する手段。エラーで止まることが実際に問題になったら取り組む</td><td>操作なし</td><td class="owner">オーナー</td></tr>
       <tr><td>保留: ターミナルから <code>open -a Kotatsu &lt;dir&gt;</code> でプロジェクトを開けるようにするか。「+ プロジェクトを開く」で足りなくなったら取り組む</td><td>モック対象外</td><td class="owner">オーナー</td></tr>
