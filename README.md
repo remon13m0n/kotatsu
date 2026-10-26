@@ -1,29 +1,34 @@
 # Kotatsu
 
-キャラクターになりきった複数の Claude Code と、並んで話しながら作業するためのデスクトップターミナル。
+キャラクターになりきった Claude Code と、複数のプロジェクトを並べて話しながら作業するためのデスクトップターミナル。
 
 ## 画面構成
 
 ```
-┌──────────────┬────────────────────────────────┐
-│ [キャラ][Git] │ mio — claude │ kuro — claude    │ ← キャラのタブ
-│              ├────────────────────────────────┤
-│ TERMINALS    │                                │
-│  mio  待機中  │   選択中キャラの claude         │
-│  kuro 作業中  │   (xterm.js)                   │
-│ + 呼ぶ        │                                │
-│──────────────│                                │
-│ 「吹き出し」   ├────────────────────────────────┤
-│   立ち絵      │ zsh │ dev server │ +   (Ctrl+`) │ ← 自分用ターミナル
-└──────────────┴────────────────────────────────┘
+┌───────────────────────────────────────────────────┐
+│ ● workflow ⎇ feature/…                            │ ← 選択中のプロジェクト
+├──────────────────┬────────────────────────────────┤
+│ [プロジェクト][Git]│                                │
+│                  │                                │
+│ ▼ kotatsu        │   選択中プロジェクトの mio の    │
+│    mio  考え中…  │   claude (xterm.js)            │
+│ ▼ workflow       │                                │
+│    mio  話し中   │                                │
+│ + プロジェクトを開く│                                │
+│──────────────────├────────────────────────────────┤
+│ 「吹き出し」       │ workflow │ zsh │ dev server │ + │ ← 自分用ターミナル
+│   立ち絵          │                    (Ctrl+`)    │
+└──────────────────┴────────────────────────────────┘
 ```
 
+- キャラクターはアプリ全体で mio 1 人。開いたプロジェクトごとに mio の claude が 1 つずつ動く。
 - 左サイドバーには2つのタブがある。
-  - キャラクター: 一覧、状態、立ち絵、吹き出し
+  - プロジェクト: プロジェクトごとの色付きグループ（折りたためる）、各プロジェクトの mio の状態、立ち絵、吹き出し
   - Git: status、stage 用のチェックボックス、graph、commit
-- 右側には、選択中のキャラクターの claude を表示する。
-- 下部パネルは自分用のターミナル。Ctrl+` で開閉する。
+- 左サイドバーで選んだプロジェクトに合わせて、右側の claude、下部パネル、Git タブ、立ち絵が切り替わる。
+- 下部パネルはプロジェクトごとの自分用ターミナル。Ctrl+` で開閉する。
 - エディタは内蔵しない。ターミナルに出たファイルパスをクリックすると Zed で開き、diff の中身も Zed で見る。
+- 画面の詳細は [docs/mock.html](docs/mock.html) を正とする。
 
 ## キャラクター
 
@@ -38,19 +43,19 @@ claude -n <name> --append-system-prompt-file characters/<name>.md --settings src
 | 状態 | きっかけ | 表示 |
 |---|---|---|
 | idle | 起動直後 | 待機中 |
-| thinking | UserPromptSubmit / PostToolUse | 考え中… |
+| thinking | UserPromptSubmit / PostToolUse | 考え中… と経過秒数 |
 | talking | thinking 中に PTY 出力がある | 話し中 |
-| working | PreToolUse | 実行中のツール名 |
-| waiting | Notification | 許可待ち |
-| done | Stop | transcript の末尾の発言を吹き出しに出す |
-| dead | プロセス終了 | 終了コードと、`claude --resume` で再起動するボタン |
+| working | PreToolUse | 実行中のツール名と引数 |
+| waiting | Notification | 許可待ち（一覧で目立たせる） |
+| done | Stop | transcript の末尾の発言を吹き出しに出す。完了バッジはそのプロジェクトを選んだら消す |
+| dead | プロセス終了 | 停止と終了コードを表示するだけ |
 
 ```ts
 export type CharacterStatus =
   | { kind: "idle" }
-  | { kind: "thinking" }
+  | { kind: "thinking"; since: number }
   | { kind: "talking" }
-  | { kind: "working"; tool: string }
+  | { kind: "working"; tool: string; input: string }
   | { kind: "waiting" }
   | { kind: "done"; line: string }
   | { kind: "dead"; exitCode: number };
@@ -59,7 +64,7 @@ export type CharacterStatus =
 ## 状態の受け取り方
 
 1. アプリは `localhost:<port>/hook` で HTTP サーバーを立てる（tiny_http）。
-2. 各 claude は、環境変数 `KOTATSU_CHAR` と `KOTATSU_PORT` を付けて起動する。
+2. 各 claude は、どのプロジェクトのものかを示す環境変数 `KOTATSU_PROJECT` と `KOTATSU_PORT` を付けて起動する。
 3. `hooks.json` の各 hook は、`curl localhost:$KOTATSU_PORT/hook` で hook の JSON を送る。
 4. 受け取った Rust 側は、状態を更新してフロントへ通知する。
 
@@ -109,7 +114,7 @@ src-tauri/
 
 1. PTY 1つと xterm.js でターミナルを1枚表示する。WebKit 上での xterm.js の描画を早めに確認する（小さいリスクとして残っている）。
 2. hook の受信とサイドバーの状態表示
-3. 複数キャラクターとタブの切り替え
+3. 複数プロジェクトとその切り替え
 4. 立ち絵と吹き出し
 5. 自分用ターミナルパネル
 6. Git タブ
@@ -131,7 +136,7 @@ src-tauri/
 - Git の機能は入れる。普段の作業をこのアプリで完結させる前提だから。diff の中身は Zed で見る。
 - 名前は kotatsu。同名の漫画リーダーがあるが、ターミナルアプリとはかぶらない。
 - 配布はまだ考えない。将来は Homebrew cask で配る想定。
-- 画面モック: https://claude.ai/artifact/3pTHXb5vrAmj1Mo6sJqSPg
+- 画面モック: [docs/mock.html](docs/mock.html)。見た目の判断はこれを正とし、決まっていない点は末尾の「決めたいこと」に集める。
 
 ### 未解決
 
