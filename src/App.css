@@ -2,7 +2,12 @@
 :root {
   --bg: #0E1014;
   --bg-sidebar: #121419;
+  --bg-bar: #16191F;
+  --bg-panel: #0B0D10;
+  --bg-raised: #1F232B;
   --line: #2A2E37;
+  --line-strong: #3A3F4A;
+  --line-dashed: #5A616E;
   --fg: #D7DAE0;
   --fg-muted: #8B919C;
   --mio: #F5A35C;
@@ -39,6 +44,9 @@ body,
   flex-shrink: 0;
   box-sizing: border-box;
   padding: 0 8px;
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
   background: var(--bg-sidebar);
   border-right: 1px solid var(--line);
 }
@@ -97,7 +105,8 @@ body,
 
 .session {
   display: flex;
-  flex-direction: column;
+  align-items: center;
+  gap: 12px;
   padding: 8px;
   border: 1px solid transparent;
   border-radius: 6px;
@@ -111,6 +120,31 @@ body,
 .session[aria-current="true"] {
   border-color: var(--mio);
   background: var(--mio-bg);
+}
+
+.session-face {
+  width: 44px;
+  height: 44px;
+  flex-shrink: 0;
+  border-radius: 6px;
+  background: var(--bg);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--mio);
+  font-size: 10px;
+  white-space: nowrap;
+}
+
+.session[data-kind="dead"] .session-face {
+  color: var(--error);
+}
+
+.session-body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
 }
 
 .session-head {
@@ -191,6 +225,92 @@ body,
 
 .session[data-kind="dead"] .session-status {
   color: var(--error);
+}
+
+.portrait {
+  margin: auto -8px 0;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  border-top: 1px solid var(--line);
+}
+
+.bubble {
+  align-self: stretch;
+  margin: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: 10px;
+  background: var(--bg-raised);
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+  overflow: hidden;
+}
+
+.portrait-image {
+  width: 240px;
+  height: 260px;
+  object-fit: contain;
+}
+
+.portrait-placeholder {
+  box-sizing: border-box;
+  border: 1px dashed var(--mio);
+  border-radius: 8px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  color: var(--mio);
+}
+
+.portrait[data-kind="idle"] .portrait-placeholder {
+  border-color: var(--line-dashed);
+}
+
+.portrait[data-kind="dead"] .portrait-placeholder {
+  border-color: var(--error);
+  color: var(--error);
+}
+
+.portrait-face {
+  font-size: 32px;
+  white-space: nowrap;
+}
+
+.portrait-file {
+  font-size: 11px;
+  color: var(--fg-muted);
+}
+
+.portrait-caption {
+  display: flex;
+  gap: 12px;
+  align-items: baseline;
+  font-size: 12px;
+  color: var(--fg-muted);
+}
+
+.portrait-name {
+  color: var(--mio);
+  font-weight: 700;
+  font-size: 13px;
+}
+
+@keyframes bob {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-4px); }
+}
+
+.portrait[data-kind="talking"] .portrait-face { animation: bob 0.5s ease-in-out infinite; }
+.portrait[data-kind="working"] .portrait-image { animation: bob 1.6s ease-in-out infinite; }
+
+@media (prefers-reduced-motion: reduce) {
+  .portrait-face, .portrait-image { animation: none !important; }
 }
 
 .main {

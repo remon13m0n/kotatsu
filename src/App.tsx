@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { open } from "@tauri-apps/plugin-dialog";
+import { Portrait } from "./components/Portrait";
 import { Sidebar, type GroupView } from "./components/Sidebar";
 import { Terminal } from "./components/Terminal";
 import { onStatus, ptySpawnClaude } from "./ipc";
@@ -24,18 +25,22 @@ function App() {
   const [claudeIds, setClaudeIds] = useState<Record<number, PtyId>>({});
   const [titles, setTitles] = useState<Record<number, string>>({});
   const [statuses, setStatuses] = useState<Record<PtyId, CharacterStatus>>({});
+  const [lastLines, setLastLines] = useState<Record<PtyId, string>>({});
   // 選択中に見た状態を覚えておき、それと違う done が来たら未読にする
   const [seen, setSeen] = useState<Record<PtyId, CharacterStatus>>({});
 
   useEffect(() => {
-    const unlisten = onStatus(({ id, status }) =>
-      setStatuses((prev) => ({ ...prev, [id]: status })),
-    );
+    const unlisten = onStatus(({ id, status }) => {
+      setStatuses((prev) => ({ ...prev, [id]: status }));
+      if (status.kind === "done") setLastLines((prev) => ({ ...prev, [id]: status.line }));
+    });
     return () => {
       unlisten.then((stop) => stop());
     };
   }, []);
 
+  const selectedSession = sessions.find((s) => s.key === selected);
+  const selectedProject = projects.find((p) => p.dir === selectedSession?.dir);
   const selectedId = selected === undefined ? undefined : claudeIds[selected];
   const selectedStatus = selectedId === undefined ? undefined : statuses[selectedId];
   useEffect(() => {
@@ -84,7 +89,15 @@ function App() {
         onSelect={setSelected}
         onAdd={addSession}
         onOpen={openProject}
-      />
+      >
+        {selectedProject && (
+          <Portrait
+            status={selectedStatus ?? IDLE}
+            project={selectedProject.name}
+            line={selectedId === undefined ? undefined : lastLines[selectedId]}
+          />
+        )}
+      </Sidebar>
       <main className="main">
         {projects.length === 0 && <p className="empty">「+ プロジェクトを開く」でフォルダを選ぶと、mio が来ます。</p>}
         {sessions.map((s) => (

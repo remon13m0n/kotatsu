@@ -1,5 +1,6 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import type { CharacterStatus, Project } from "../types";
+import { FACES } from "./Portrait";
 
 export type SessionView = { key: number; label: string; status: CharacterStatus; unread: boolean };
 export type GroupView = Project & { sessions: SessionView[] };
@@ -10,6 +11,7 @@ type Props = {
   onSelect: (key: number) => void;
   onAdd: (dir: string) => void;
   onOpen: () => void;
+  children?: ReactNode;
 };
 
 function statusLabel(status: CharacterStatus, now: number): string {
@@ -42,7 +44,7 @@ function useNow(enabled: boolean): number {
   return now;
 }
 
-export function Sidebar({ groups, selected, onSelect, onAdd, onOpen }: Props) {
+export function Sidebar({ groups, selected, onSelect, onAdd, onOpen, children }: Props) {
   const now = useNow(groups.some((g) => g.sessions.some((s) => s.status.kind === "thinking")));
   const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(new Set());
 
@@ -82,11 +84,16 @@ export function Sidebar({ groups, selected, onSelect, onAdd, onOpen }: Props) {
                       aria-current={s.key === selected}
                       onClick={() => onSelect(s.key)}
                     >
-                      <span className="session-head">
-                        <span className="session-label">{s.label}</span>
-                        {s.unread && <span className="badge">完了</span>}
+                      <span className="session-face" aria-hidden="true">
+                        {FACES[s.status.kind]}
                       </span>
-                      <span className="session-status">{statusLabel(s.status, now)}</span>
+                      <span className="session-body">
+                        <span className="session-head">
+                          <span className="session-label">{s.label}</span>
+                          {s.unread && <span className="badge">完了</span>}
+                        </span>
+                        <span className="session-status">{statusLabel(s.status, now)}</span>
+                      </span>
                     </button>
                   ))}
                   <button type="button" className="add-session" onClick={() => onAdd(g.dir)}>
@@ -101,6 +108,7 @@ export function Sidebar({ groups, selected, onSelect, onAdd, onOpen }: Props) {
       <button type="button" className="open-project" onClick={onOpen}>
         + プロジェクトを開く
       </button>
+      {children}
     </aside>
   );
 }
