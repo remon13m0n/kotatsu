@@ -1,16 +1,19 @@
 use std::collections::HashMap;
 use std::io::{Read, Write};
+use std::path::Path;
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicU32, Ordering};
 
-use portable_pty::{Child, CommandBuilder, MasterPty, PtySize, native_pty_system};
-use tauri::State;
+use portable_pty::{ChildKiller, CommandBuilder, MasterPty, PtySize, native_pty_system};
 use tauri::ipc::{Channel, InvokeResponseBody};
+use tauri::{AppHandle, State};
+
+use crate::hook_server::{self, CharacterStatus, HookPort};
 
 struct Session {
     master: Box<dyn MasterPty + Send>,
     writer: Box<dyn Write + Send>,
-    child: Box<dyn Child + Send + Sync>,
+    killer: Box<dyn ChildKiller + Send + Sync>,
 }
 
 #[derive(Default)]
@@ -23,20 +26,23 @@ fn size(cols: u16, rows: u16) -> PtySize {
     PtySize { rows, cols, pixel_width: 0, pixel_height: 0 }
 }
 
-#[tauri::command]
-pub fn pty_spawn(
-    ptys: State<'_, Ptys>,
+fn spawn(
+    ptys: &Ptys,
+    id: u32,
+    mut cmd: CommandBuilder,
     cols: u16,
     rows: u16,
     on_data: Channel,
-) -> Result<u32, String> {
+    on_exit: impl FnOnce(u32) + Send + 'static,
+) -> Result<(), String> {
     let pair = native_pty_system()
         .openpty(size(cols, rows))
         .map_err(|e| e.to_string())?;
 
-    let mut cmd = CommandBuilder::new_default_prog();
     cmd.env("TERM", "xterm-256color");
-    let child = pair.slave.spawn_command(cmd).map_err(|e| e.to_string())?;
+    cmd.env("COLORTERM", "truecolor");
+    let mut child = pair.slave.spawn_command(cmd).map_err(|e| e.to_string())?;
+    let killer = child.clone_killer();
 
     let mut reader = pair.master.try_clone_reader().map_err(|e| e.to_string())?;
     let writer = pair.master.take_writer().map_err(|e| e.to_string())?;
@@ -55,13 +61,52 @@ pub fn pty_spawn(
                 }
             }
         }
+        on_exit(child.wait().map_or(1, |s| s.exit_code()));
     });
 
-    let id = ptys.next_id.fetch_add(1, Ordering::Relaxed);
     ptys.sessions
         .lock()
         .unwrap()
-        .insert(id, Session { master: pair.master, writer, child });
+        .insert(id, Session { master: pair.master, writer, killer });
+    Ok(())
+}
+
+#[tauri::command]
+pub fn pty_spawn(
+    ptys: State<'_, Ptys>,
+    cols: u16,
+    rows: u16,
+    on_data: Channel,
+) -> Result<u32, String> {
+    let id = ptys.next_id.fetch_add(1, Ordering::Relaxed);
+    spawn(&ptys, id, CommandBuilder::new_default_prog(), cols, rows, on_data, |_| {})?;
+    Ok(id)
+}
+
+#[tauri::command]
+pub fn pty_spawn_claude(
+    app: AppHandle,
+    ptys: State<'_, Ptys>,
+    hook_port: State<'_, HookPort>,
+    cols: u16,
+    rows: u16,
+    on_data: Channel,
+) -> Result<u32, String> {
+    // hook の URL に埋め込むため、起動前に ID を決める
+    let id = ptys.next_id.fetch_add(1, Ordering::Relaxed);
+
+    // ponytail: dev 用にこのリポジトリをプロジェクト兼キャラ置き場として固定。ステップ 3 でフォルダ選択とリソース同梱に置き換える
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).parent().ok_or("no repo root")?;
+    let mut cmd = CommandBuilder::new("claude");
+    cmd.args(["-n", "mio", "--append-system-prompt-file"]);
+    cmd.arg(root.join("characters/mio.md"));
+    cmd.arg("--settings");
+    cmd.arg(hook_server::settings_json(hook_port.0, id));
+    cmd.cwd(root);
+
+    spawn(&ptys, id, cmd, cols, rows, on_data, move |exit_code| {
+        hook_server::emit_status(&app, id, CharacterStatus::Dead { exit_code });
+    })?;
     Ok(id)
 }
 
@@ -82,6 +127,6 @@ pub fn pty_resize(ptys: State<'_, Ptys>, id: u32, cols: u16, rows: u16) -> Resul
 #[tauri::command]
 pub fn pty_kill(ptys: State<'_, Ptys>, id: u32) {
     if let Some(mut s) = ptys.sessions.lock().unwrap().remove(&id) {
-        let _ = s.child.kill();
+        let _ = s.killer.kill();
     }
 }

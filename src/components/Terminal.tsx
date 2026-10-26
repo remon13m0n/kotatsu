@@ -2,11 +2,18 @@ import { useEffect, useRef } from "react";
 import { Terminal as XTerm } from "@xterm/xterm";
 import { FitAddon } from "@xterm/addon-fit";
 import "@xterm/xterm/css/xterm.css";
-import { ptyKill, ptyResize, ptySpawn, ptyWrite } from "../ipc";
+import { ptyKill, ptyResize, ptyWrite, type PtySpawner } from "../ipc";
+import type { PtyId } from "../types";
 
-export function Terminal() {
+type Props = {
+  spawn: PtySpawner;
+  onSpawn?: (id: PtyId) => void;
+};
+
+export function Terminal({ spawn, onSpawn }: Props) {
   const ref = useRef<HTMLDivElement>(null);
 
+  // props を依存に入れると、親が再描画するたびに PTY を作り直してしまうため、マウント時の値だけを使う
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
@@ -15,6 +22,7 @@ export function Terminal() {
       scrollback: 5000,
       fontFamily: "Menlo, monospace",
       fontSize: 13,
+      theme: { background: getComputedStyle(el).getPropertyValue("--bg") },
     });
     const fit = new FitAddon();
     term.loadAddon(fit);
@@ -22,7 +30,8 @@ export function Terminal() {
     fit.fit();
 
     // spawn は非同期なので、解除が先に走っても PTY を取り残さないよう Promise ごと持つ
-    const idPromise = ptySpawn(term.cols, term.rows, (data) => term.write(data));
+    const idPromise = spawn(term.cols, term.rows, (data) => term.write(data));
+    idPromise.then(onSpawn);
 
     const input = term.onData((data) => {
       idPromise.then((id) => ptyWrite(id, data));
