@@ -8,10 +8,11 @@ import type { PtyId } from "../types";
 type Props = {
   spawn: PtySpawner;
   onSpawn?: (id: PtyId) => void;
+  onTitle?: (title: string) => void;
   active?: boolean;
 };
 
-export function Terminal({ spawn, onSpawn, active = true }: Props) {
+export function Terminal({ spawn, onSpawn, onTitle, active = true }: Props) {
   const ref = useRef<HTMLDivElement>(null);
   const termRef = useRef<XTerm>(null);
 
@@ -42,6 +43,7 @@ export function Terminal({ spawn, onSpawn, active = true }: Props) {
     const resize = term.onResize(({ cols, rows }) => {
       idPromise.then((id) => ptyResize(id, cols, rows));
     });
+    const title = term.onTitleChange((t) => onTitle?.(t));
     // コールバック内で同期的に fit するとサイズ変更が同じフレームで連鎖し、"ResizeObserver loop" エラーになる
     const observer = new ResizeObserver(() => requestAnimationFrame(() => fit.fit()));
     observer.observe(el);
@@ -50,6 +52,7 @@ export function Terminal({ spawn, onSpawn, active = true }: Props) {
       observer.disconnect();
       input.dispose();
       resize.dispose();
+      title.dispose();
       term.dispose();
       termRef.current = null;
       idPromise.then(ptyKill);

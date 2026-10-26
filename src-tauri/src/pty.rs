@@ -99,7 +99,8 @@ pub fn pty_spawn_claude(
     // ponytail: キャラ定義は dev 用にリポジトリの characters/ を直接読む。配布するときはリソース同梱に置き換える
     let characters = Path::new(env!("CARGO_MANIFEST_DIR")).join("../characters");
     let mut cmd = CommandBuilder::new("claude");
-    cmd.args(["-n", "mio", "--append-system-prompt-file"]);
+    // -n を付けるとタイトルがその名前に固定され、作業内容の要約で claude を見分けられなくなる
+    cmd.arg("--append-system-prompt-file");
     cmd.arg(characters.join("mio.md"));
     cmd.arg("--settings");
     cmd.arg(hook_server::settings_json(hook_port.0, id));

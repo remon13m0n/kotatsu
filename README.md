@@ -10,10 +10,10 @@
 ├──────────────────┬────────────────────────────────┤
 │ [プロジェクト][Git]│                                │
 │                  │                                │
-│ ▼ kotatsu        │   選択中プロジェクトの mio の    │
-│    mio  考え中…  │   claude (xterm.js)            │
+│ ▼ kotatsu        │   選んだ claude                │
+│  PTY のテスト 考え中…│   (xterm.js)                   │
 │ ▼ workflow       │                                │
-│    mio  話し中   │                                │
+│  削除の調査  話し中 │                                │
 │ + プロジェクトを開く│                                │
 │──────────────────├────────────────────────────────┤
 │ 「吹き出し」       │ workflow │ zsh │ dev server │ + │ ← 自分用ターミナル
@@ -21,11 +21,11 @@
 └──────────────────┴────────────────────────────────┘
 ```
 
-- キャラクターはアプリ全体で mio 1 人。開いたプロジェクトごとに mio の claude が 1 つずつ動く。
+- キャラクターはアプリ全体で mio 1 人。1 つのプロジェクトで claude をいくつでも開ける。作業場所は分けないので、編集がぶつかる作業は git worktree などで分ける。
 - 左サイドバーには2つのタブがある。
-  - プロジェクト: プロジェクトごとの色付きグループ（折りたためる）、各プロジェクトの mio の状態、立ち絵、吹き出し
+  - プロジェクト: プロジェクトごとの色付きグループ（折りたためる）。中に claude が並び、各行は claude が付けるタイトルと状態を出す。立ち絵、吹き出し
   - Git: status、stage 用のチェックボックス、graph、commit
-- 左サイドバーで選んだプロジェクトに合わせて、右側の claude、下部パネル、Git タブ、立ち絵が切り替わる。
+- 左サイドバーで選んだ claude が右側に出る。下部パネルと Git タブはその claude のプロジェクトに、立ち絵はその claude に切り替わる。
 - 下部パネルはプロジェクトごとの自分用ターミナル。Ctrl+` で開閉する。
 - エディタは内蔵しない。ターミナルに出たファイルパスをクリックすると Zed で開き、diff の中身も Zed で見る。
 - 画面の詳細は [docs/mock.html](docs/mock.html) を正とする。
@@ -35,7 +35,7 @@
 `characters/<name>.md` が、そのキャラクターのペルソナになる。起動するときは次のコマンドを使う。
 
 ```bash
-claude -n <name> --append-system-prompt-file characters/<name>.md --settings '<hook 設定の JSON>'
+claude --append-system-prompt-file characters/<name>.md --settings '<hook 設定の JSON>'
 ```
 
 立ち絵は `characters/<name>_<state>.png` に置く（例: `mio_idle.png`）。
@@ -47,7 +47,7 @@ claude -n <name> --append-system-prompt-file characters/<name>.md --settings '<h
 | talking | 未実装（判定方法が未定。mock の「決めたいこと」） | 話し中 |
 | working | PreToolUse | 実行中のツール名と引数 |
 | waiting | Notification | 許可待ち（一覧で目立たせる） |
-| done | Stop | transcript の末尾の発言を吹き出しに出す。完了バッジはそのプロジェクトを選んだら消す |
+| done | Stop | transcript の末尾の発言を吹き出しに出す。完了バッジはその claude を選んだら消す |
 | dead | プロセス終了 | 停止と終了コードを表示するだけ |
 
 ```ts

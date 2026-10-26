@@ -1,18 +1,28 @@
 import { useEffect, useState } from "react";
 import { open } from "@tauri-apps/plugin-dialog";
-import { Sidebar, type ProjectView } from "./components/Sidebar";
+import { Sidebar, type GroupView } from "./components/Sidebar";
 import { Terminal } from "./components/Terminal";
 import { onStatus, ptySpawnClaude } from "./ipc";
-import type { CharacterStatus, Project, PtyId } from "./types";
+import type { CharacterStatus, Project, PtyId, Session } from "./types";
 import "./App.css";
 
 const IDLE: CharacterStatus = { kind: "idle" };
 const GROUP_COLORS = 4;
 
+let nextKey = 0;
+
+// claude はタイトルの先頭に状態の記号（✳ ◐ ◑）を付け、作業を始めるまでは "Claude Code" のまま送ってくる
+function sessionLabel(session: Session, title: string | undefined): string {
+  const text = title?.replace(/^\S+\s+/, "").trim();
+  return text && text !== "Claude Code" ? text : `claude ${session.n}`;
+}
+
 function App() {
   const [projects, setProjects] = useState<Project[]>([]);
-  const [selected, setSelected] = useState<string>();
-  const [claudeIds, setClaudeIds] = useState<Record<string, PtyId>>({});
+  const [sessions, setSessions] = useState<Session[]>([]);
+  const [selected, setSelected] = useState<number>();
+  const [claudeIds, setClaudeIds] = useState<Record<number, PtyId>>({});
+  const [titles, setTitles] = useState<Record<number, string>>({});
   const [statuses, setStatuses] = useState<Record<PtyId, CharacterStatus>>({});
   // 選択中に見た状態を覚えておき、それと違う done が来たら未読にする
   const [seen, setSeen] = useState<Record<PtyId, CharacterStatus>>({});
@@ -34,34 +44,56 @@ function App() {
     }
   }, [selectedId, selectedStatus]);
 
+  function addSession(dir: string) {
+    const key = nextKey++;
+    const n = sessions.filter((s) => s.dir === dir).length + 1;
+    setSessions((prev) => [...prev, { key, dir, n }]);
+    setSelected(key);
+  }
+
   async function openProject() {
     const dir = await open({ directory: true });
     if (!dir) return;
-    if (!projects.some((p) => p.dir === dir)) {
-      const name = dir.split("/").filter(Boolean).pop() ?? dir;
-      setProjects((prev) => [...prev, { dir, name, color: prev.length % GROUP_COLORS }]);
+    const existing = sessions.find((s) => s.dir === dir);
+    if (existing) {
+      setSelected(existing.key);
+      return;
     }
-    setSelected(dir);
+    const name = dir.split("/").filter(Boolean).pop() ?? dir;
+    setProjects((prev) => [...prev, { dir, name, color: prev.length % GROUP_COLORS }]);
+    addSession(dir);
   }
 
-  const views: ProjectView[] = projects.map((p) => {
-    const id = claudeIds[p.dir];
-    const status = (id !== undefined && statuses[id]) || IDLE;
-    const unread = p.dir !== selected && status.kind === "done" && seen[id] !== status;
-    return { ...p, status, unread };
-  });
+  const groups: GroupView[] = projects.map((p) => ({
+    ...p,
+    sessions: sessions
+      .filter((s) => s.dir === p.dir)
+      .map((s) => {
+        const id = claudeIds[s.key];
+        const status = (id !== undefined && statuses[id]) || IDLE;
+        const unread = s.key !== selected && status.kind === "done" && seen[id] !== status;
+        return { key: s.key, label: sessionLabel(s, titles[s.key]), status, unread };
+      }),
+  }));
 
   return (
     <div className="app">
-      <Sidebar projects={views} selected={selected} onSelect={setSelected} onOpen={openProject} />
+      <Sidebar
+        groups={groups}
+        selected={selected}
+        onSelect={setSelected}
+        onAdd={addSession}
+        onOpen={openProject}
+      />
       <main className="main">
         {projects.length === 0 && <p className="empty">「+ プロジェクトを開く」でフォルダを選ぶと、mio が来ます。</p>}
-        {projects.map((p) => (
+        {sessions.map((s) => (
           <Terminal
-            key={p.dir}
-            spawn={ptySpawnClaude(p.dir)}
-            onSpawn={(id) => setClaudeIds((prev) => ({ ...prev, [p.dir]: id }))}
-            active={p.dir === selected}
+            key={s.key}
+            spawn={ptySpawnClaude(s.dir)}
+            onSpawn={(id) => setClaudeIds((prev) => ({ ...prev, [s.key]: id }))}
+            onTitle={(t) => setTitles((prev) => ({ ...prev, [s.key]: t }))}
+            active={s.key === selected}
           />
         ))}
       </main>

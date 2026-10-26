@@ -12,3 +12,6 @@ export type CharacterStatus =
 export type StatusEvent = { id: PtyId; status: CharacterStatus };
 
 export type Project = { dir: string; name: string; color: number };
+
+// PtyId は spawn が終わるまで決まらないため、描画用の key は別に持つ
+export type Session = { key: number; dir: string; n: number };

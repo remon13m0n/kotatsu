@@ -95,7 +95,7 @@ body,
   white-space: nowrap;
 }
 
-.character {
+.session {
   display: flex;
   flex-direction: column;
   padding: 8px;
@@ -108,12 +108,12 @@ body,
   cursor: pointer;
 }
 
-.character[aria-current="true"] {
+.session[aria-current="true"] {
   border-color: var(--mio);
   background: var(--mio-bg);
 }
 
-.character-head {
+.session-head {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -129,6 +129,18 @@ body,
   font-weight: 700;
 }
 
+.add-session {
+  min-height: 32px;
+  border: 0;
+  background: transparent;
+  color: var(--fg-muted);
+  font: inherit;
+  font-size: 12px;
+  text-align: left;
+  padding: 0 8px;
+  cursor: pointer;
+}
+
 .open-project {
   width: 100%;
   min-height: 44px;
@@ -141,22 +153,25 @@ body,
   cursor: pointer;
 }
 
-.character[data-kind="waiting"] {
+.session[data-kind="waiting"] {
   border-color: var(--attention);
   background: var(--attention-bg);
 }
 
-.character[data-kind="dead"] {
+.session[data-kind="dead"] {
   border-color: var(--error);
   background: var(--error-bg);
 }
 
-.character-name {
-  color: var(--mio);
+.session-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   font-weight: 700;
 }
 
-.character-status {
+.session-status {
   font-size: 12px;
   color: var(--fg-muted);
   white-space: nowrap;
@@ -164,17 +179,17 @@ body,
   text-overflow: ellipsis;
 }
 
-.character[data-kind="thinking"] .character-status,
-.character[data-kind="working"] .character-status {
+.session[data-kind="thinking"] .session-status,
+.session[data-kind="working"] .session-status {
   color: var(--mio-soft);
 }
 
-.character[data-kind="waiting"] .character-status {
+.session[data-kind="waiting"] .session-status {
   color: var(--attention);
   font-weight: 700;
 }
 
-.character[data-kind="dead"] .character-status {
+.session[data-kind="dead"] .session-status {
   color: var(--error);
 }
 

@@ -1,16 +1,18 @@
 import { useEffect, useState } from "react";
 import type { CharacterStatus, Project } from "../types";
 
-export type ProjectView = Project & { status: CharacterStatus; unread: boolean };
+export type SessionView = { key: number; label: string; status: CharacterStatus; unread: boolean };
+export type GroupView = Project & { sessions: SessionView[] };
 
 type Props = {
-  projects: ProjectView[];
-  selected?: string;
-  onSelect: (dir: string) => void;
+  groups: GroupView[];
+  selected?: number;
+  onSelect: (key: number) => void;
+  onAdd: (dir: string) => void;
   onOpen: () => void;
 };
 
-function label(status: CharacterStatus, now: number): string {
+function statusLabel(status: CharacterStatus, now: number): string {
   switch (status.kind) {
     case "idle":
       return "待機中";
@@ -40,8 +42,8 @@ function useNow(enabled: boolean): number {
   return now;
 }
 
-export function Sidebar({ projects, selected, onSelect, onOpen }: Props) {
-  const now = useNow(projects.some((p) => p.status.kind === "thinking"));
+export function Sidebar({ groups, selected, onSelect, onAdd, onOpen }: Props) {
+  const now = useNow(groups.some((g) => g.sessions.some((s) => s.status.kind === "thinking")));
   const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(new Set());
 
   const toggle = (dir: string) =>
@@ -55,34 +57,42 @@ export function Sidebar({ projects, selected, onSelect, onOpen }: Props) {
     <aside className="sidebar" aria-label="サイドバー">
       <h2 className="sidebar-heading">PROJECTS</h2>
       <ul className="groups">
-        {projects.map((p) => {
-          const open = !collapsed.has(p.dir);
+        {groups.map((g) => {
+          const open = !collapsed.has(g.dir);
           return (
-            <li key={p.dir} className="group" data-color={p.color}>
+            <li key={g.dir} className="group" data-color={g.color}>
               <button
                 type="button"
                 className="group-header"
                 aria-expanded={open}
-                title={p.dir}
-                onClick={() => toggle(p.dir)}
+                title={g.dir}
+                onClick={() => toggle(g.dir)}
               >
-                <span className="group-name">{p.name}</span>
+                <span className="group-name">{g.name}</span>
                 <span aria-hidden="true">{open ? "▾" : "▸"}</span>
               </button>
               {open && (
-                <button
-                  type="button"
-                  className="character"
-                  data-kind={p.status.kind}
-                  aria-current={p.dir === selected}
-                  onClick={() => onSelect(p.dir)}
-                >
-                  <span className="character-head">
-                    <span className="character-name">mio</span>
-                    {p.unread && <span className="badge">完了</span>}
-                  </span>
-                  <span className="character-status">{label(p.status, now)}</span>
-                </button>
+                <>
+                  {g.sessions.map((s) => (
+                    <button
+                      key={s.key}
+                      type="button"
+                      className="session"
+                      data-kind={s.status.kind}
+                      aria-current={s.key === selected}
+                      onClick={() => onSelect(s.key)}
+                    >
+                      <span className="session-head">
+                        <span className="session-label">{s.label}</span>
+                        {s.unread && <span className="badge">完了</span>}
+                      </span>
+                      <span className="session-status">{statusLabel(s.status, now)}</span>
+                    </button>
+                  ))}
+                  <button type="button" className="add-session" onClick={() => onAdd(g.dir)}>
+                    + claude を追加
+                  </button>
+                </>
               )}
             </li>
           );
