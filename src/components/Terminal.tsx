@@ -40,6 +40,12 @@ export function Terminal({ spawn, onSpawn, onTitle, onFocus, active, focused, co
         if (e.type === "keydown") term.input("\x1b\r");
         return false;
       }
+      // xterm は Option+←→ を ESC[1;3D / ESC[1;3C で送るが、zsh の既定のキーマップには割り当てがなく ";3C" が入力されてしまう。
+      // zsh 側に bindkey を足すより、Terminal.app と同じ Meta+b / Meta+f に置き換えるほうが claude の入力欄でも単語移動になる
+      if ((e.key === "ArrowLeft" || e.key === "ArrowRight") && e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey) {
+        if (e.type === "keydown") term.input(e.key === "ArrowLeft" ? "\x1bb" : "\x1bf");
+        return false;
+      }
       return !shortcutOf(e);
     });
     term.open(el);
