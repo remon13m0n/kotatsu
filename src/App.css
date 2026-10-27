@@ -509,7 +509,28 @@ body,
 
 .panel-body {
   position: relative;
-  height: 220px;
+}
+
+.panel-resize {
+  position: absolute;
+  top: -4px;
+  left: 0;
+  right: 0;
+  z-index: 1;
+  height: 8px;
+  cursor: row-resize;
+  touch-action: none;
+}
+
+.panel-resize:hover,
+.panel-resize:focus-visible {
+  outline: none;
+  background: linear-gradient(transparent 3px, var(--group) 3px 5px, transparent 5px);
+}
+
+.panel[data-open="false"] .panel-resize,
+.panel[data-empty="true"] .panel-resize {
+  display: none;
 }
 
 .panel[data-open="false"] .panel-body,

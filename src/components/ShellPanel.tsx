@@ -1,6 +1,15 @@
+import { useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
 import { ptySpawn } from "../ipc";
 import type { Project, Session } from "../types";
 import { Terminal } from "./Terminal";
+
+const MIN_HEIGHT = 80;
+// claude 側が潰れて読めなくならないよう、上にこれだけは残す
+const CLAUDE_MIN_HEIGHT = 160;
+
+function clampHeight(h: number): number {
+  return Math.min(Math.max(h, MIN_HEIGHT), window.innerHeight - CLAUDE_MIN_HEIGHT);
+}
 
 type Props = {
   project?: Project;
@@ -31,9 +40,41 @@ export function ShellPanel({
 }: Props) {
   const mine = shells.filter((s) => s.dir === project?.dir);
   const current = project ? activeShell[project.dir] : undefined;
+  const [height, setHeight] = useState(220);
+  const drag = useRef<{ y: number; height: number }>(null);
+
+  // pointer capture を取らないと、ドラッグ中にカーソルが xterm に入ったとき文字選択が始まってしまう
+  function startResize(e: PointerEvent<HTMLDivElement>) {
+    e.preventDefault();
+    e.currentTarget.setPointerCapture(e.pointerId);
+    drag.current = { y: e.clientY, height };
+  }
+
+  function resize(e: PointerEvent<HTMLDivElement>) {
+    if (drag.current) setHeight(clampHeight(drag.current.height + drag.current.y - e.clientY));
+  }
+
+  function resizeByKey(e: KeyboardEvent<HTMLDivElement>) {
+    const step = e.key === "ArrowUp" ? 20 : e.key === "ArrowDown" ? -20 : 0;
+    if (step === 0) return;
+    e.preventDefault();
+    setHeight((h) => clampHeight(h + step));
+  }
 
   return (
     <section className="panel" data-open={open} data-empty={mine.length === 0} data-color={project?.color} aria-label="自分のターミナル">
+      <div
+        className="panel-resize"
+        role="separator"
+        aria-orientation="horizontal"
+        aria-label="パネルの高さを変える"
+        aria-valuenow={height}
+        tabIndex={0}
+        onPointerDown={startResize}
+        onPointerMove={resize}
+        onPointerUp={() => (drag.current = null)}
+        onKeyDown={resizeByKey}
+      />
       <div className="panel-bar">
         {project && <span className="panel-project">{project.name}</span>}
         {open ? (
@@ -74,7 +115,7 @@ export function ShellPanel({
         </button>
       </div>
       {/* 閉じても高さを 0 にしない。0 にすると FitAddon が PTY を 1 行に縮め、シェルの画面が崩れる */}
-      <div className="panel-body">
+      <div className="panel-body" style={{ height }}>
         {shells.map((s) => (
           <Terminal
             key={s.key}
