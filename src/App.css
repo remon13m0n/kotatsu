@@ -300,7 +300,8 @@ body,
   margin: auto -8px 0;
   padding: 16px;
   display: grid;
-  grid-template-columns: 120px 1fr;
+  /* 1fr の最小幅は中身の最長の単語になり、長いファイル名でサイドバーの外まで押し広げられるので 0 まで縮められるようにする */
+  grid-template-columns: 120px minmax(0, 1fr);
   grid-template-areas:
     "image bubble"
     "caption caption";
@@ -319,6 +320,7 @@ body,
   background: var(--bg-raised);
   font-size: 13px;
   line-height: 1.4;
+  overflow-wrap: anywhere;
 }
 
 .bubble::before {
