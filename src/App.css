@@ -295,33 +295,54 @@ body,
 .portrait {
   margin: auto -8px 0;
   padding: 16px;
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-template-columns: 120px 1fr;
+  grid-template-areas:
+    "image bubble"
+    "caption caption";
   align-items: center;
-  gap: 12px;
+  gap: 12px 14px;
   border-top: 1px solid var(--line);
 }
 
 .bubble {
-  align-self: stretch;
+  grid-area: bubble;
+  position: relative;
   margin: 0;
-  padding: 10px 12px;
+  padding: 8px 10px;
   border: 1px solid var(--line-strong);
   border-radius: 10px;
   background: var(--bg-raised);
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+.bubble::before {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: -6px;
+  width: 10px;
+  height: 10px;
+  border-left: 1px solid var(--line-strong);
+  border-bottom: 1px solid var(--line-strong);
+  background: var(--bg-raised);
+  transform: translateY(-50%) rotate(45deg);
 }
 
 /* 打ち切りを padding のある枠にかけると、次の行が下の余白に覗くので内側の要素にかける */
 .bubble-text {
   display: -webkit-box;
   -webkit-box-orient: vertical;
-  -webkit-line-clamp: 4;
+  -webkit-line-clamp: 5;
   overflow: hidden;
 }
 
+/* 立ち絵と顔文字で枠の大きさを揃え、切り替えてもサイドバーの高さが変わらないようにする */
 .portrait-image {
-  width: 240px;
-  height: 260px;
+  grid-area: image;
+  width: 120px;
+  height: 120px;
   object-fit: contain;
 }
 
@@ -347,12 +368,11 @@ body,
 }
 
 .portrait-face {
-  font-size: 32px;
+  font-size: 20px;
   white-space: nowrap;
 }
 
 .portrait-placeholder[data-style="kaomoji"] {
-  height: 120px;
   border-color: var(--line-dashed);
 }
 
@@ -368,12 +388,14 @@ body,
 }
 
 .portrait-file {
-  font-size: 11px;
+  font-size: 10px;
+  text-align: center;
+  word-break: break-all;
   color: var(--fg-muted);
 }
 
 .portrait-caption {
-  align-self: stretch;
+  grid-area: caption;
   display: flex;
   gap: 12px;
   align-items: baseline;

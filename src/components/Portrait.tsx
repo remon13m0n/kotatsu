@@ -54,11 +54,6 @@ export function Portrait({ status, project, line, style, onToggleStyle }: Props)
 
   return (
     <figure className="portrait" data-kind={status.kind} aria-label={`${CHARACTER} の立ち絵`}>
-      {line && (
-        <p className="bubble">
-          <span className="bubble-text">{bubbleText(line)}</span>
-        </p>
-      )}
       {src ? (
         <img className="portrait-image" src={src} alt="" />
       ) : (
@@ -66,6 +61,11 @@ export function Portrait({ status, project, line, style, onToggleStyle }: Props)
           <span className="portrait-face">{FACES[status.kind]}</span>
           {style === "illust" && <span className="portrait-file">[立ち絵 {file}]</span>}
         </div>
+      )}
+      {line && (
+        <p className="bubble">
+          <span className="bubble-text">{bubbleText(line)}</span>
+        </p>
       )}
       <figcaption className="portrait-caption">
         <span className="portrait-name">{CHARACTER}</span>
