@@ -33,7 +33,14 @@ export function Terminal({ spawn, onSpawn, onTitle, onFocus, active, focused }: 
     const fit = new FitAddon();
     term.loadAddon(fit);
     // xterm は Ctrl+` を NUL として送るなど、キーを自分で処理してイベントも止めてしまうため、アプリのショートカットは素通しさせる
-    term.attachCustomKeyEventHandler((e) => !shortcutOf(e));
+    term.attachCustomKeyEventHandler((e) => {
+      // xterm は Shift+Enter を Enter と同じ \r で送るため、claude が改行として扱う ESC+CR に置き換える
+      if (e.key === "Enter" && e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey && !e.isComposing) {
+        if (e.type === "keydown") term.input("\x1b\r");
+        return false;
+      }
+      return !shortcutOf(e);
+    });
     term.open(el);
     fit.fit();
     termRef.current = term;
