@@ -431,7 +431,8 @@ body,
   border-bottom: 1px solid var(--line);
 }
 
-.panel[data-open="false"] .panel-bar {
+.panel[data-open="false"] .panel-bar,
+.panel[data-empty="true"] .panel-bar {
   border-bottom: 0;
 }
 
@@ -485,7 +486,8 @@ body,
   height: 220px;
 }
 
-.panel[data-open="false"] .panel-body {
+.panel[data-open="false"] .panel-body,
+.panel[data-empty="true"] .panel-body {
   position: absolute;
   left: 0;
   right: 0;

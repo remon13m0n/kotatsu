@@ -33,7 +33,7 @@ export function ShellPanel({
   const current = project ? activeShell[project.dir] : undefined;
 
   return (
-    <section className="panel" data-open={open} data-color={project?.color} aria-label="自分のターミナル">
+    <section className="panel" data-open={open} data-empty={mine.length === 0} data-color={project?.color} aria-label="自分のターミナル">
       <div className="panel-bar">
         {project && <span className="panel-project">{project.name}</span>}
         {open ? (

@@ -175,6 +175,7 @@ function App() {
   }
 
   function togglePanel() {
+    if (!panelOpen && currentDir && !shells.some((s) => s.dir === currentDir)) addShell(currentDir);
     setPanelOpen(!panelOpen);
     setPanelFocused(!panelOpen);
   }
@@ -266,7 +267,6 @@ function App() {
     const name = dir.split("/").filter(Boolean).pop() ?? dir;
     setProjects((prev) => [...prev, { dir, name, color: freeColor(prev) }]);
     addSession(dir);
-    addShell(dir);
   }
 
   function toggleStyle() {
