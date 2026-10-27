@@ -83,6 +83,7 @@ export function ShellPanel({
             onFocus={onFocus}
             active={open && s.key === activeShell[s.dir] && s.dir === project?.dir}
             focused={focused && s.key === current}
+            copyOnSelect
           />
         ))}
       </div>

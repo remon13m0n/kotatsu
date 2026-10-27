@@ -13,9 +13,10 @@ type Props = {
   onFocus?: () => void;
   active: boolean;
   focused: boolean;
+  copyOnSelect?: boolean;
 };
 
-export function Terminal({ spawn, onSpawn, onTitle, onFocus, active, focused }: Props) {
+export function Terminal({ spawn, onSpawn, onTitle, onFocus, active, focused, copyOnSelect }: Props) {
   const ref = useRef<HTMLDivElement>(null);
   const termRef = useRef<XTerm>(null);
 
@@ -59,6 +60,11 @@ export function Terminal({ spawn, onSpawn, onTitle, onFocus, active, focused }: 
     // クリックでフォーカスが移ったときも、ショートカットの対象をこのターミナルにする
     const handleFocus = () => onFocus?.();
     el.addEventListener("focusin", handleFocus);
+    // onSelectionChange はドラッグ中の mousemove でも発火し、WebKit はユーザー操作の外からのクリップボード書き込みを拒むため mouseup で拾う
+    const handleMouseUp = () => {
+      if (copyOnSelect && term.hasSelection()) navigator.clipboard.writeText(term.getSelection());
+    };
+    el.addEventListener("mouseup", handleMouseUp);
     // コールバック内で同期的に fit するとサイズ変更が同じフレームで連鎖し、"ResizeObserver loop" エラーになる
     const observer = new ResizeObserver(() => requestAnimationFrame(() => fit.fit()));
     observer.observe(el);
@@ -66,6 +72,7 @@ export function Terminal({ spawn, onSpawn, onTitle, onFocus, active, focused }: 
     return () => {
       observer.disconnect();
       el.removeEventListener("focusin", handleFocus);
+      el.removeEventListener("mouseup", handleMouseUp);
       input.dispose();
       resize.dispose();
       title.dispose();
