@@ -71,6 +71,49 @@ fn spawn(
     Ok(())
 }
 
+// zsh は既定ではタイトルを送らないため、ZDOTDIR を差し替えて利用者の設定を読んだあとにフックを足す。
+// 利用者の設定を書き換えずに済み、ZDOTDIR は最後に読む設定ファイルで元に戻す。
+// /etc/zshrc が HISTFILE を差し替え後の ZDOTDIR から決めてしまい、履歴や履歴ベースの補完が空になるので、
+// 履歴を読み込む前（.zshrc の直後）に利用者の場所へ戻す
+const ZSH_RC: [&str; 4] = [".zshenv", ".zprofile", ".zshrc", ".zlogin"];
+const ZSH_TITLE_HOOKS: &str = r#"
+[[ $HISTFILE == $KOTATSU_ZDOTDIR/* ]] && HISTFILE=$KOTATSU_USER_ZDOTDIR/.zsh_history
+autoload -Uz add-zsh-hook
+_kotatsu_precmd() { print -Pn '\e]0;%1~\a' }
+_kotatsu_preexec() { print -Pn '\e]0;%1~ — '; print -rn -- "${1//[[:cntrl:]]/ }"; print -n '\a' }
+add-zsh-hook precmd _kotatsu_precmd
+add-zsh-hook preexec _kotatsu_preexec
+[[ -o login ]] || ZDOTDIR=$KOTATSU_USER_ZDOTDIR
+"#;
+
+fn install_zsh_title(cmd: &mut CommandBuilder) -> Result<(), String> {
+    let dir = std::env::temp_dir().join("kotatsu-zsh");
+    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    for name in ZSH_RC {
+        let mut rc = format!(
+            "ZDOTDIR=$KOTATSU_USER_ZDOTDIR\n\
+             [[ -f $ZDOTDIR/{name} ]] && source $ZDOTDIR/{name}\n\
+             KOTATSU_USER_ZDOTDIR=$ZDOTDIR\n"
+        );
+        match name {
+            ".zshrc" => {
+                rc.push_str("ZDOTDIR=$KOTATSU_ZDOTDIR\n");
+                rc.push_str(ZSH_TITLE_HOOKS);
+            }
+            ".zlogin" => {}
+            _ => rc.push_str("ZDOTDIR=$KOTATSU_ZDOTDIR\n"),
+        }
+        std::fs::write(dir.join(name), rc).map_err(|e| e.to_string())?;
+    }
+    let user = std::env::var("ZDOTDIR")
+        .or_else(|_| std::env::var("HOME"))
+        .map_err(|e| e.to_string())?;
+    cmd.env("KOTATSU_USER_ZDOTDIR", user);
+    cmd.env("KOTATSU_ZDOTDIR", &dir);
+    cmd.env("ZDOTDIR", &dir);
+    Ok(())
+}
+
 #[tauri::command]
 pub fn pty_spawn(
     ptys: State<'_, Ptys>,
@@ -82,6 +125,9 @@ pub fn pty_spawn(
     let id = ptys.next_id.fetch_add(1, Ordering::Relaxed);
     let mut cmd = CommandBuilder::new_default_prog();
     cmd.cwd(dir);
+    if cmd.get_shell().ends_with("/zsh") {
+        install_zsh_title(&mut cmd)?;
+    }
     spawn(&ptys, id, cmd, cols, rows, on_data, |_| {})?;
     Ok(id)
 }
