@@ -1,12 +1,38 @@
 import { useEffect, useRef } from "react";
-import { Terminal as XTerm } from "@xterm/xterm";
+import { Terminal as XTerm, type IBufferLine } from "@xterm/xterm";
 import { FitAddon } from "@xterm/addon-fit";
 import "@xterm/xterm/css/xterm.css";
-import { ptyKill, ptyResize, ptyWrite, type PtySpawner } from "../ipc";
+import { openUrl } from "@tauri-apps/plugin-opener";
+import { existingPaths, openInZed, ptyKill, ptyResize, ptyWrite, type PtySpawner } from "../ipc";
+import { findLinks } from "../links";
 import { shortcutOf } from "../shortcuts";
 import type { PtyId } from "../types";
 
+// 日本語などの全角文字は 2 マス使うため、文字列の位置とマスの位置がずれる。文字ごとにマスの位置を覚えておく
+function cellText(line: IBufferLine): { text: string; cols: number[] } {
+  let text = "";
+  const cols: number[] = [];
+  for (let x = 0; x < line.length; x++) {
+    const cell = line.getCell(x);
+    if (!cell || cell.getWidth() === 0) continue;
+    const chars = cell.getChars() || " ";
+    for (let k = 0; k < chars.length; k++) cols.push(x);
+    text += chars;
+  }
+  return { text, cols };
+}
+
+// 普通のクリックで開くと、ダブルクリックでの単語選択やコピーのたびに開いてしまうので Cmd+クリックにする
+// ponytail: 相対パスはプロジェクトのフォルダから解決する。シェルで cd した先のパスは開けないので、困ったら OSC 7 で cwd を受け取る
+function openLink(dir: string, target: string, url: boolean) {
+  if (!url) return void openInZed(dir, target);
+  // claude は OSC 8 でファイルを file:// のリンクとして出すことがある
+  if (target.startsWith("file://")) return void openInZed(dir, decodeURIComponent(new URL(target).pathname));
+  void openUrl(target);
+}
+
 type Props = {
+  dir: string;
   spawn: PtySpawner;
   onSpawn?: (id: PtyId) => void;
   onTitle?: (title: string) => void;
@@ -17,7 +43,7 @@ type Props = {
   copyOnSelect?: boolean;
 };
 
-export function Terminal({ spawn, onSpawn, onTitle, onFocus, onTouch, active, focused, copyOnSelect }: Props) {
+export function Terminal({ dir, spawn, onSpawn, onTitle, onFocus, onTouch, active, focused, copyOnSelect }: Props) {
   const ref = useRef<HTMLDivElement>(null);
   const termRef = useRef<XTerm>(null);
 
@@ -31,6 +57,13 @@ export function Terminal({ spawn, onSpawn, onTitle, onFocus, onTouch, active, fo
       fontFamily: "Menlo, monospace",
       fontSize: 13,
       theme: { background: getComputedStyle(el).getPropertyValue("--bg") },
+      // 既定では確認を出して window.open するが、Tauri の WebView では外部ブラウザも Zed も開けない
+      linkHandler: {
+        allowNonHttpProtocols: true,
+        activate: (e, uri) => {
+          if (e.metaKey) openLink(dir, uri, true);
+        },
+      },
     });
     const fit = new FitAddon();
     term.loadAddon(fit);
@@ -64,6 +97,31 @@ export function Terminal({ spawn, onSpawn, onTitle, onFocus, onTouch, active, fo
       idPromise.then((id) => ptyResize(id, cols, rows));
     });
     const title = term.onTitleChange((t) => onTitle?.(t));
+    const links = term.registerLinkProvider({
+      provideLinks(y, callback) {
+        const line = term.buffer.active.getLine(y - 1);
+        if (!line) return callback(undefined);
+        const { text, cols } = cellText(line);
+        const found = findLinks(text);
+        const paths = found.filter((f) => !f.url);
+        const check = paths.length ? existingPaths(dir, paths.map((p) => p.text)) : Promise.resolve([]);
+        check.then(
+          (exists) =>
+            callback(
+              found
+                .filter((f) => f.url || exists[paths.indexOf(f)])
+                .map((f) => ({
+                  range: { start: { x: cols[f.start] + 1, y }, end: { x: cols[f.end - 1] + 1, y } },
+                  text: f.text,
+                  activate: (e: MouseEvent) => {
+                    if (e.metaKey) openLink(dir, f.text, f.url);
+                  },
+                })),
+            ),
+          () => callback(undefined),
+        );
+      },
+    });
     // クリックでフォーカスが移ったときも、ショートカットの対象をこのターミナルにする
     const handleFocus = () => onFocus?.();
     el.addEventListener("focusin", handleFocus);
@@ -92,6 +150,7 @@ export function Terminal({ spawn, onSpawn, onTitle, onFocus, onTouch, active, fo
       input.dispose();
       resize.dispose();
       title.dispose();
+      links.dispose();
       term.dispose();
       termRef.current = null;
       idPromise.then(ptyKill);

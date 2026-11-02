@@ -34,3 +34,6 @@ export const ptyKill = (id: PtyId) => invoke<void>("pty_kill", { id });
 
 export const onStatus = (handler: (event: StatusEvent) => void) =>
   listen<StatusEvent>("status", (e) => handler(e.payload));
+
+export const existingPaths = (dir: string, specs: string[]) => invoke<boolean[]>("existing_paths", { dir, specs });
+export const openInZed = (dir: string, spec: string) => invoke<void>("open_in_zed", { dir, spec });

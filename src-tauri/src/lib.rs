@@ -1,5 +1,6 @@
 mod hook_server;
 mod pty;
+mod zed;
 
 use tauri::menu::{Menu, PredefinedMenuItem, Submenu};
 use tauri::{AppHandle, Manager};
@@ -89,6 +90,8 @@ pub fn run() {
             pty::pty_write,
             pty::pty_resize,
             pty::pty_kill,
+            zed::existing_paths,
+            zed::open_in_zed,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

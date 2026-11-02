@@ -119,6 +119,7 @@ export function ShellPanel({
         {shells.map((s) => (
           <Terminal
             key={s.key}
+            dir={s.dir}
             spawn={ptySpawn(s.dir)}
             onTitle={(t) => onTitle(s.key, t)}
             onFocus={onFocus}

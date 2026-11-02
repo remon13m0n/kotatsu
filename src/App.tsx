@@ -330,6 +330,7 @@ function App() {
           {sessions.map((s) => (
             <Terminal
               key={s.key}
+              dir={s.dir}
               spawn={ptySpawnClaude(s.dir, s.persona)}
               onSpawn={(id) => setClaudeIds((prev) => ({ ...prev, [s.key]: id }))}
               onTitle={(t) => setTitles((prev) => ({ ...prev, [s.key]: t }))}
