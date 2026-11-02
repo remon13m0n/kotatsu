@@ -17,6 +17,8 @@
   --error-bg: #2B1618;
   --attention: #F2CC60;
   --attention-bg: #2B2410;
+  --ok: #5FD38A;
+  --modified: #F2CC60;
   --group-1: #7AB0FF;
   --group-2: #C39BFF;
   --group-3: #F49AC2;
@@ -36,7 +38,42 @@ body,
 
 .app {
   display: flex;
+  flex-direction: column;
   height: 100%;
+}
+
+.app-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+}
+
+.topbar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 32px;
+  padding: 0 16px;
+  background: var(--bg-bar);
+  border-bottom: 1px solid var(--line);
+  color: var(--fg-muted);
+  font-size: 12px;
+}
+
+.topbar[data-color="0"] { --group: var(--group-1); }
+.topbar[data-color="1"] { --group: var(--group-2); }
+.topbar[data-color="2"] { --group: var(--group-3); }
+.topbar[data-color="3"] { --group: var(--group-4); }
+
+.topbar-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--group);
+}
+
+.topbar-name {
+  color: var(--fg);
 }
 
 .sidebar {
@@ -49,6 +86,191 @@ body,
   overflow-y: auto;
   background: var(--bg-sidebar);
   border-right: 1px solid var(--line);
+}
+
+.sidebar-tabs {
+  display: flex;
+  margin: 0 -8px;
+  border-bottom: 1px solid var(--line);
+}
+
+.sidebar-tab {
+  position: relative;
+  width: 48px;
+  height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  color: var(--fg-muted);
+  cursor: pointer;
+}
+
+.sidebar-tab[aria-selected="true"] {
+  border-bottom-color: var(--fg);
+  color: var(--fg);
+}
+
+.tab-count {
+  position: absolute;
+  top: 6px;
+  right: 4px;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 3px;
+  box-sizing: border-box;
+  border-radius: 8px;
+  background: var(--ok);
+  color: var(--bg);
+  font-size: 10px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.git {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.git-note {
+  margin: 4px 8px;
+  color: var(--fg-muted);
+  font-size: 12px;
+}
+
+.git-error {
+  margin: 4px 8px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  color: var(--error);
+  font: inherit;
+  font-size: 11px;
+}
+
+.git-files {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.git-file {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 28px;
+  padding: 0 8px;
+}
+
+.git-file input {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: var(--ok);
+}
+
+.git-letter {
+  width: 12px;
+  color: var(--modified);
+}
+
+.git-letter[data-letter="A"],
+.git-letter[data-letter="U"] {
+  color: var(--ok);
+}
+
+.git-letter[data-letter="D"] {
+  color: var(--error);
+}
+
+.git-path {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--fg);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.git-path:hover {
+  text-decoration: underline;
+}
+
+.git-added,
+.git-removed {
+  font-size: 11px;
+}
+
+.git-added { color: var(--ok); }
+.git-removed { color: var(--error); }
+
+.git-parent {
+  color: var(--fg-muted);
+  font-size: 11px;
+}
+
+.git-commit {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 8px;
+}
+
+.git-label {
+  font-size: 11px;
+  color: var(--fg-muted);
+}
+
+.git-commit textarea {
+  box-sizing: border-box;
+  padding: 8px 10px;
+  border: 1px solid var(--line-strong);
+  border-radius: 6px;
+  background: var(--bg);
+  color: var(--fg);
+  font: inherit;
+  resize: none;
+}
+
+.git-commit button {
+  min-height: 36px;
+  border: 0;
+  border-radius: 6px;
+  background: var(--ok);
+  color: var(--bg);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.git-commit button:disabled {
+  background: var(--bg-raised);
+  color: var(--fg-muted);
+  cursor: default;
+}
+
+.git-graph-heading {
+  border-top: 1px solid var(--line);
+}
+
+.git-graph {
+  margin: 0;
+  padding: 0 8px 8px;
+  overflow-x: auto;
+  color: var(--fg-muted);
+  font: inherit;
+  font-size: 12px;
+  line-height: 1.6;
 }
 
 .sidebar-top {

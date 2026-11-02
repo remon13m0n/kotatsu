@@ -1,6 +1,8 @@
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
+use crate::git::git;
+
 // Finder から起動したアプリの PATH には Homebrew などが入らないため、置き場所を順に探す
 fn zed_cli() -> Result<PathBuf, String> {
     let home = std::env::var("HOME").unwrap_or_default();
@@ -53,6 +55,40 @@ pub async fn open_in_zed(dir: String, spec: String) -> Result<(), String> {
     Command::new(zed_cli()?)
         .arg(&dir)
         .arg(target)
+        .spawn()
+        .map(|_| ())
+        .map_err(|e| e.to_string())
+}
+
+// 作業ツリーの変更を HEAD と比べて開く。Zed は 2 つのファイルの比較しかできないので、HEAD 側を一時ファイルに書き出す
+#[tauri::command]
+pub async fn zed_diff(dir: String, path: String) -> Result<(), String> {
+    let root = git(&dir, &["rev-parse", "--show-toplevel"])?.trim().to_owned();
+    // 新規ファイルや HEAD のないリポジトリでは比べる元がないので空として扱う
+    let old = git(&root, &["show", &format!("HEAD:{path}")]).unwrap_or_default();
+    let name = Path::new(&path)
+        .file_name()
+        .map(|n| n.to_string_lossy().into_owned())
+        .unwrap_or_default();
+    // 拡張子を残すと Zed が構文ハイライトできる。同名ファイルがぶつからないよう時刻で分ける
+    let stamp = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_nanos())
+        .unwrap_or_default();
+    let tmp = std::env::temp_dir().join("kotatsu-diff").join(stamp.to_string());
+    std::fs::create_dir_all(&tmp).map_err(|e| e.to_string())?;
+    let old_file = tmp.join(format!("HEAD-{name}"));
+    std::fs::write(&old_file, old).map_err(|e| e.to_string())?;
+    let mut new_file = Path::new(&root).join(&path);
+    if !new_file.exists() {
+        new_file = tmp.join(&name);
+        std::fs::write(&new_file, "").map_err(|e| e.to_string())?;
+    }
+    Command::new(zed_cli()?)
+        .arg(&dir)
+        .arg("--diff")
+        .arg(old_file)
+        .arg(new_file)
         .spawn()
         .map(|_| ())
         .map_err(|e| e.to_string())

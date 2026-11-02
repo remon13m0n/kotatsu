@@ -1,3 +1,4 @@
+mod git;
 mod hook_server;
 mod pty;
 mod zed;
@@ -90,8 +91,14 @@ pub fn run() {
             pty::pty_write,
             pty::pty_resize,
             pty::pty_kill,
+            git::git_status,
+            git::git_log,
+            git::git_numstat,
+            git::git_stage,
+            git::git_commit,
             zed::existing_paths,
             zed::open_in_zed,
+            zed::zed_diff,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

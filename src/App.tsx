@@ -1,11 +1,13 @@
 import { useEffect, useRef, useState } from "react";
 import { confirm, open } from "@tauri-apps/plugin-dialog";
+import { GitPanel, usePoll } from "./components/GitPanel";
 import { Portrait, type PortraitStyle } from "./components/Portrait";
 import { ShellPanel } from "./components/ShellPanel";
-import { Sidebar, type GroupView } from "./components/Sidebar";
+import { Sidebar, type GroupView, type SidebarTab } from "./components/Sidebar";
 import { Terminal } from "./components/Terminal";
 import { CHARACTER, GREETINGS } from "./character";
-import { onStatus, ptySpawnClaude } from "./ipc";
+import { parseStatus } from "./git";
+import { gitStatus, onStatus, ptySpawnClaude } from "./ipc";
 import { shortcutOf, type Shortcut } from "./shortcuts";
 import type { CharacterStatus, ClaudeSession, Project, PtyId, Session } from "./types";
 import "./App.css";
@@ -86,6 +88,12 @@ function App() {
   );
   // 性能が気になる作業ではキャラを外せるよう、新しく開く claude にペルソナを付けるかを選べる
   const [persona, setPersona] = useState(() => loadSetting(PERSONA_KEY, ["on", "off"], "on") === "on");
+  const [sidebarTab, setSidebarTab] = useState<SidebarTab>("projects");
+  // ステージやコミットのあと、次のポーリングを待たずに読み直すためのきっかけ
+  const [gitTick, setGitTick] = useState(0);
+  const gitState = usePoll(currentDir, gitStatus, gitTick);
+  const repo = gitState?.out === undefined ? undefined : parseStatus(gitState.out);
+  const changes = repo?.files;
 
   useEffect(() => {
     const unlisten = onStatus(({ id, status }) => {
@@ -151,6 +159,8 @@ function App() {
         if (!target) return;
         return panelFocused ? selectShell(target.key) : selectSession(target.key);
       }
+      case "toggleSidebarTab":
+        return setSidebarTab(sidebarTab === "git" ? "projects" : "git");
       case "selectProject": {
         const project = projects[shortcut.index];
         return project ? focusProject(project.dir) : undefined;
@@ -299,64 +309,89 @@ function App() {
 
   return (
     <div className="app">
-      <Sidebar
-        groups={groups}
-        selected={selected}
-        onSelect={selectSession}
-        onAdd={addSession}
-        onOpen={openProject}
-        onClose={closeProject}
-        persona={persona}
-        onTogglePersona={togglePersona}
-      >
-        <Portrait
-          status={selectedStatus ?? IDLE}
-          project={currentProject?.name}
-          line={(selectedId !== undefined && lastLines[selectedId]) || greeting}
-          style={portraitStyle}
-          onToggleStyle={toggleStyle}
-        />
-      </Sidebar>
-      <main className="main">
-        <div className="claude-area">
-          {projects.length === 0 && (
-            <p className="empty">「+ プロジェクトを開く」（Cmd+O）でフォルダを選ぶと、{CHARACTER} が手伝います。</p>
-          )}
-          {currentProject && selected === undefined && (
-            <p className="empty">
-              {currentProject.name} の claude はすべて閉じています。「+ claude を追加」（Cmd+N）で開けます。
-            </p>
-          )}
-          {sessions.map((s) => (
-            <Terminal
-              key={s.key}
-              dir={s.dir}
-              spawn={ptySpawnClaude(s.dir, s.persona)}
-              onSpawn={(id) => setClaudeIds((prev) => ({ ...prev, [s.key]: id }))}
-              onTitle={(t) => setTitles((prev) => ({ ...prev, [s.key]: t }))}
-              onFocus={() => setPanelFocused(false)}
-              onTouch={(id) => setUnread((prev) => ({ ...prev, [id]: false }))}
-              active={s.key === selected}
-              focused={s.key === selected && !panelFocused}
-            />
-          ))}
-        </div>
-        {projects.length > 0 && (
-          <ShellPanel
-            project={currentProject}
-            shells={shells}
-            activeShell={activeShell}
-            titles={titles}
-            open={panelOpen}
-            focused={panelFocused}
-            onSelect={selectShell}
-            onAdd={addShell}
-            onToggle={togglePanel}
-            onTitle={(key, t) => setTitles((prev) => ({ ...prev, [key]: t }))}
-            onFocus={() => setPanelFocused(true)}
+      {currentProject && (
+        <header className="topbar" data-color={currentProject.color}>
+          <span className="topbar-dot" aria-hidden="true" />
+          <span className="topbar-name">{currentProject.name}</span>
+          {repo?.branch && <span>⎇ {repo.branch}</span>}
+        </header>
+      )}
+      <div className="app-body">
+        <Sidebar
+          groups={groups}
+          selected={selected}
+          onSelect={selectSession}
+          onAdd={addSession}
+          onOpen={openProject}
+          onClose={closeProject}
+          persona={persona}
+          onTogglePersona={togglePersona}
+          tab={sidebarTab}
+          onTab={setSidebarTab}
+          changes={changes?.length}
+          git={
+            currentProject ? (
+              <GitPanel
+                project={currentProject}
+                files={changes}
+                error={gitState?.error}
+                tick={gitTick}
+                onChange={() => setGitTick((t) => t + 1)}
+              />
+            ) : (
+              <p className="git-note">プロジェクトを開くと、ここに git の変更が出ます。</p>
+            )
+          }
+        >
+          <Portrait
+            status={selectedStatus ?? IDLE}
+            project={currentProject?.name}
+            line={(selectedId !== undefined && lastLines[selectedId]) || greeting}
+            style={portraitStyle}
+            onToggleStyle={toggleStyle}
           />
-        )}
-      </main>
+        </Sidebar>
+        <main className="main">
+          <div className="claude-area">
+            {projects.length === 0 && (
+              <p className="empty">「+ プロジェクトを開く」（Cmd+O）でフォルダを選ぶと、{CHARACTER} が手伝います。</p>
+            )}
+            {currentProject && selected === undefined && (
+              <p className="empty">
+                {currentProject.name} の claude はすべて閉じています。「+ claude を追加」（Cmd+N）で開けます。
+              </p>
+            )}
+            {sessions.map((s) => (
+              <Terminal
+                key={s.key}
+                dir={s.dir}
+                spawn={ptySpawnClaude(s.dir, s.persona)}
+                onSpawn={(id) => setClaudeIds((prev) => ({ ...prev, [s.key]: id }))}
+                onTitle={(t) => setTitles((prev) => ({ ...prev, [s.key]: t }))}
+                onFocus={() => setPanelFocused(false)}
+                onTouch={(id) => setUnread((prev) => ({ ...prev, [id]: false }))}
+                active={s.key === selected}
+                focused={s.key === selected && !panelFocused}
+              />
+            ))}
+          </div>
+          {projects.length > 0 && (
+            <ShellPanel
+              project={currentProject}
+              shells={shells}
+              activeShell={activeShell}
+              titles={titles}
+              open={panelOpen}
+              focused={panelFocused}
+              onSelect={selectShell}
+              onAdd={addShell}
+              onToggle={togglePanel}
+              onTitle={(key, t) => setTitles((prev) => ({ ...prev, [key]: t }))}
+              onFocus={() => setPanelFocused(true)}
+            />
+          )}
+        </main>
+      </div>
     </div>
   );
 }

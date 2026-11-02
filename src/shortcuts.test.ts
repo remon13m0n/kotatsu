@@ -43,6 +43,10 @@ test("Cmd+O / Cmd+N / Cmd+W はそれぞれの操作になる", () => {
   assert.deepEqual(shortcutOf(key("w", { metaKey: true })), { type: "closeTerminal" });
 });
 
+test("Cmd+Ctrl+G はサイドバーのプロジェクトと Git の切り替えになる", () => {
+  assert.deepEqual(shortcutOf(key("g", { metaKey: true, ctrlKey: true }, "KeyG")), { type: "toggleSidebarTab" });
+});
+
 test("Cmd+C や Cmd+Shift+W はアプリのショートカットにしない", () => {
   assert.equal(shortcutOf(key("c", { metaKey: true })), undefined);
   assert.equal(shortcutOf(key("w", { metaKey: true, shiftKey: true })), undefined);

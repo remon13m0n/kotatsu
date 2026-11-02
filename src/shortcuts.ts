@@ -4,6 +4,7 @@ export type Shortcut =
   | { type: "openProject" }
   | { type: "newTerminal" }
   | { type: "closeTerminal" }
+  | { type: "toggleSidebarTab" }
   | { type: "selectTab"; index: number }
   | { type: "selectProject"; index: number };
 
@@ -18,6 +19,8 @@ export function shortcutOf(e: Keys): Shortcut | undefined {
   }
   if (!e.metaKey || e.altKey || e.shiftKey) return undefined;
   if (e.ctrlKey) {
+    // Zed の Git パネルの開閉と同じキーにして、手の覚えを揃える
+    if (e.code === "KeyG") return { type: "toggleSidebarTab" };
     // Cmd+Shift+3〜5 は macOS のスクリーンショットに取られるため、プロジェクトの切り替えは Cmd+Ctrl にする
     const digit = /^Digit([1-9])$/.exec(e.code);
     return digit ? { type: "selectProject", index: Number(digit[1]) - 1 } : undefined;

@@ -10,6 +10,7 @@ export type SessionView = {
   persona: boolean;
 };
 export type GroupView = Project & { sessions: SessionView[] };
+export type SidebarTab = "projects" | "git";
 
 type Props = {
   groups: GroupView[];
@@ -20,6 +21,10 @@ type Props = {
   onClose: (dir: string) => void;
   persona: boolean;
   onTogglePersona: () => void;
+  tab: SidebarTab;
+  onTab: (tab: SidebarTab) => void;
+  changes?: number;
+  git: ReactNode;
   children?: ReactNode;
 };
 
@@ -62,6 +67,10 @@ export function Sidebar({
   onClose,
   persona,
   onTogglePersona,
+  tab,
+  onTab,
+  changes,
+  git,
   children,
 }: Props) {
   const now = useNow(groups.some((g) => g.sessions.some((s) => s.status.kind === "thinking")));
@@ -76,80 +85,123 @@ export function Sidebar({
 
   return (
     <aside className="sidebar" aria-label="サイドバー">
-      <div className="sidebar-top">
-        <h2 className="sidebar-heading">PROJECTS</h2>
+      <div role="tablist" aria-label="サイドバーの表示" className="sidebar-tabs">
         <button
           type="button"
-          className="persona-toggle"
-          aria-pressed={persona}
-          title="これから開く claude にキャラクターを付けるか"
-          onClick={onTogglePersona}
+          role="tab"
+          className="sidebar-tab"
+          aria-selected={tab === "projects"}
+          aria-label="プロジェクト"
+          title="プロジェクト（Cmd+Ctrl+G で切り替え）"
+          onClick={() => onTab("projects")}
         >
-          キャラ {persona ? "オン" : "オフ"}
+          <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
+          </svg>
+        </button>
+        <button
+          type="button"
+          role="tab"
+          className="sidebar-tab"
+          aria-selected={tab === "git"}
+          aria-label={changes ? `Git（変更 ${changes} 件）` : "Git"}
+          title="Git（Cmd+Ctrl+G で切り替え）"
+          onClick={() => onTab("git")}
+        >
+          <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <circle cx="6" cy="6" r="2.5" />
+            <circle cx="6" cy="18" r="2.5" />
+            <circle cx="18" cy="8" r="2.5" />
+            <path d="M6 8.5v7" />
+            <path d="M18 10.5c0 4-6 3-11 6" />
+          </svg>
+          {!!changes && (
+            <span className="tab-count" aria-hidden="true">
+              {changes}
+            </span>
+          )}
         </button>
       </div>
-      <ul className="groups">
-        {groups.map((g) => {
-          const open = !collapsed.has(g.dir);
-          return (
-            <li key={g.dir} className="group" data-color={g.color}>
-              <div className="group-header">
-                <button
-                  type="button"
-                  className="group-toggle"
-                  aria-expanded={open}
-                  title={g.dir}
-                  onClick={() => toggle(g.dir)}
-                >
-                  <span className="group-name">{g.name}</span>
-                  <span aria-hidden="true">{open ? "▾" : "▸"}</span>
-                </button>
-                <button
-                  type="button"
-                  className="group-close"
-                  aria-label={`${g.name} を閉じる`}
-                  title="プロジェクトを閉じる"
-                  onClick={() => onClose(g.dir)}
-                >
-                  ×
-                </button>
-              </div>
-              {open && (
-                <>
-                  {g.sessions.map((s) => (
+      {tab === "git" ? (
+        git
+      ) : (
+        <>
+          <div className="sidebar-top">
+            <h2 className="sidebar-heading">PROJECTS</h2>
+            <button
+              type="button"
+              className="persona-toggle"
+              aria-pressed={persona}
+              title="これから開く claude にキャラクターを付けるか"
+              onClick={onTogglePersona}
+            >
+              キャラ {persona ? "オン" : "オフ"}
+            </button>
+          </div>
+          <ul className="groups">
+            {groups.map((g) => {
+              const open = !collapsed.has(g.dir);
+              return (
+                <li key={g.dir} className="group" data-color={g.color}>
+                  <div className="group-header">
                     <button
-                      key={s.key}
                       type="button"
-                      className="session"
-                      data-kind={s.status.kind}
-                      aria-current={s.key === selected}
-                      onClick={() => onSelect(s.key)}
+                      className="group-toggle"
+                      aria-expanded={open}
+                      title={g.dir}
+                      onClick={() => toggle(g.dir)}
                     >
-                      <span className="session-face" aria-hidden="true">
-                        {FACES[s.status.kind]}
-                      </span>
-                      <span className="session-body">
-                        <span className="session-head">
-                          <span className="session-label">{s.label}</span>
-                          {!s.persona && <span className="tag">キャラなし</span>}
-                          {s.unread && <span className="badge" role="img" aria-label="完了" title="完了">✓</span>}
-                        </span>
-                        <span className="session-status">{statusLabel(s.status, now)}</span>
-                      </span>
+                      <span className="group-name">{g.name}</span>
+                      <span aria-hidden="true">{open ? "▾" : "▸"}</span>
                     </button>
-                  ))}
-                  <button type="button" className="add-session" onClick={() => onAdd(g.dir)}>
-                    + claude を追加
-                  </button>
-                </>
-              )}
-            </li>
-          );
-        })}
-      </ul>
-      <button type="button" className="open-project" onClick={onOpen}>
-        + プロジェクトを開く
-      </button>
+                    <button
+                      type="button"
+                      className="group-close"
+                      aria-label={`${g.name} を閉じる`}
+                      title="プロジェクトを閉じる"
+                      onClick={() => onClose(g.dir)}
+                    >
+                      ×
+                    </button>
+                  </div>
+                  {open && (
+                    <>
+                      {g.sessions.map((s) => (
+                        <button
+                          key={s.key}
+                          type="button"
+                          className="session"
+                          data-kind={s.status.kind}
+                          aria-current={s.key === selected}
+                          onClick={() => onSelect(s.key)}
+                        >
+                          <span className="session-face" aria-hidden="true">
+                            {FACES[s.status.kind]}
+                          </span>
+                          <span className="session-body">
+                            <span className="session-head">
+                              <span className="session-label">{s.label}</span>
+                              {!s.persona && <span className="tag">キャラなし</span>}
+                              {s.unread && <span className="badge" role="img" aria-label="完了" title="完了">✓</span>}
+                            </span>
+                            <span className="session-status">{statusLabel(s.status, now)}</span>
+                          </span>
+                        </button>
+                      ))}
+                      <button type="button" className="add-session" onClick={() => onAdd(g.dir)}>
+                        + claude を追加
+                      </button>
+                    </>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+          <button type="button" className="open-project" onClick={onOpen}>
+            + プロジェクトを開く
+          </button>
+        </>
+      )}
       {children}
     </aside>
   );
