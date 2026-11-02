@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { confirm, open } from "@tauri-apps/plugin-dialog";
 import { Portrait, type PortraitStyle } from "./components/Portrait";
 import { ShellPanel } from "./components/ShellPanel";
@@ -14,8 +14,6 @@ const IDLE: CharacterStatus = { kind: "idle" };
 const GROUP_COLORS = 4;
 const STYLE_KEY = "portraitStyle";
 const PERSONA_KEY = "persona";
-
-let nextKey = 0;
 
 const BUSY: ReadonlySet<CharacterStatus["kind"]> = new Set(["thinking", "talking", "working", "waiting"]);
 
@@ -63,6 +61,9 @@ function saveSetting(key: string, value: string) {
 }
 
 function App() {
+  // モジュール変数にすると、開発中のホットリロードでモジュールだけ読み直されて 0 に戻り、
+  // 残っている state の key と重なる。state と一緒に保持される ref に置く
+  const nextKey = useRef(0);
   const [projects, setProjects] = useState<Project[]>([]);
   // claude を全部閉じてもプロジェクトに留まれるよう、選択中の claude とは別に持つ
   const [currentDir, setCurrentDir] = useState<string>();
@@ -186,7 +187,7 @@ function App() {
   }
 
   function addSession(dir: string) {
-    const key = nextKey++;
+    const key = nextKey.current++;
     const n = nextNumber(sessions, dir);
     setSessions((prev) => [...prev, { key, dir, n, persona }]);
     setCurrentDir(dir);
@@ -194,7 +195,7 @@ function App() {
   }
 
   function addShell(dir: string) {
-    const key = nextKey++;
+    const key = nextKey.current++;
     const n = nextNumber(shells, dir);
     setShells((prev) => [...prev, { key, dir, n }]);
     setActiveShell((prev) => ({ ...prev, [dir]: key }));
