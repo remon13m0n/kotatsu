@@ -1,4 +1,5 @@
 import { useEffect, useState, type ReactNode } from "react";
+import { Menu } from "@tauri-apps/api/menu";
 import type { CharacterStatus, Project } from "../types";
 import { FACES } from "./Portrait";
 
@@ -19,6 +20,7 @@ type Props = {
   onAdd: (dir: string) => void;
   onOpen: () => void;
   onClose: (dir: string) => void;
+  onCloseSession: (key: number) => void;
   persona: boolean;
   onTogglePersona: () => void;
   tab: SidebarTab;
@@ -65,6 +67,7 @@ export function Sidebar({
   onAdd,
   onOpen,
   onClose,
+  onCloseSession,
   persona,
   onTogglePersona,
   tab,
@@ -174,6 +177,13 @@ export function Sidebar({
                           data-kind={s.status.kind}
                           aria-current={s.key === selected}
                           onClick={() => onSelect(s.key)}
+                          // WebView の既定のメニューは調べる・翻訳などしか出ず、閉じる操作を足せないのでネイティブのメニューに差し替える
+                          onContextMenu={(e) => {
+                            e.preventDefault();
+                            void Menu.new({ items: [{ text: "claude を閉じる", action: () => onCloseSession(s.key) }] }).then((m) =>
+                              m.popup(),
+                            );
+                          }}
                         >
                           <span className="session-face" aria-hidden="true">
                             {FACES[s.status.kind]}

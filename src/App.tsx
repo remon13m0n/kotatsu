@@ -232,7 +232,8 @@ function App() {
     if (!session || !(await confirmBusy([session], "claude "))) return;
     const rest = sessions.filter((s) => s.key !== key);
     setSessions(rest);
-    setSelected(rest.find((s) => s.dir === session.dir)?.key);
+    // 右クリックでは選択中でない claude も閉じられるので、そのときは選択を動かさない
+    setSelected((prev) => (prev === key ? rest.find((s) => s.dir === session.dir)?.key : prev));
   }
 
   function closeShell(key: number) {
@@ -324,6 +325,7 @@ function App() {
           onAdd={addSession}
           onOpen={openProject}
           onClose={closeProject}
+          onCloseSession={closeSession}
           persona={persona}
           onTogglePersona={togglePersona}
           tab={sidebarTab}
