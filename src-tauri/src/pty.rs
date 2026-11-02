@@ -41,6 +41,11 @@ fn spawn(
 
     cmd.env("TERM", "xterm-256color");
     cmd.env("COLORTERM", "truecolor");
+    // Finder から起動したアプリには LANG が渡らない。ロケールが UTF-8 でないと pbcopy が __CF_USER_TEXT_ENCODING の
+    // Shift_JIS で読み、claude のコピーした日本語が化ける。表示言語は変えたくないので LANG ではなく LC_CTYPE だけ補う
+    if std::env::var_os("LC_ALL").is_none() && std::env::var_os("LC_CTYPE").is_none() {
+        cmd.env("LC_CTYPE", "UTF-8");
+    }
     let mut child = pair.slave.spawn_command(cmd).map_err(|e| e.to_string())?;
     let killer = child.clone_killer();
 
