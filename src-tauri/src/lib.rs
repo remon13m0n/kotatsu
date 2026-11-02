@@ -51,8 +51,28 @@ fn menu(app: &AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
     )
 }
 
+// Finder から起動したアプリの PATH は /usr/bin:/bin:/usr/sbin:/sbin だけで、claude も、claude が叩く node や brew のコマンドも見つからない。
+// 呼び出し側ごとに場所を探すのではなく、ログインシェルの PATH を起動時に一度だけ取り込む。
+// -i も付けるのは、PATH を .zshrc で通している人が多いため。.zshrc の出力が混ざってもいいよう印で挟んで取り出す
+fn inherit_login_path() {
+    let shell = std::env::var("SHELL").unwrap_or_else(|_| "/bin/zsh".to_owned());
+    let Ok(out) = std::process::Command::new(shell)
+        .args(["-ilc", "printf '__KOTATSU_PATH__%s__KOTATSU_PATH__' \"$PATH\""])
+        .stdin(std::process::Stdio::null())
+        .output()
+    else {
+        return;
+    };
+    let out = String::from_utf8_lossy(&out.stdout);
+    if let Some(path) = out.split("__KOTATSU_PATH__").nth(1).filter(|p| !p.is_empty()) {
+        // SAFETY: Tauri がスレッドを立てる前、main スレッドだけが動いている時点で呼んでいる
+        unsafe { std::env::set_var("PATH", path) };
+    }
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    inherit_login_path();
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
