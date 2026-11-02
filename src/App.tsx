@@ -73,8 +73,8 @@ function App() {
   const [titles, setTitles] = useState<Record<number, string>>({});
   const [statuses, setStatuses] = useState<Record<PtyId, CharacterStatus>>({});
   const [lastLines, setLastLines] = useState<Record<PtyId, string>>({});
-  // 選択中に見た状態を覚えておき、それと違う done が来たら未読にする
-  const [seen, setSeen] = useState<Record<PtyId, CharacterStatus>>({});
+  // 選んだだけで既読にすると、別のアプリを見ている間に選択中の claude が終わっても気づけないため、ターミナルを触るまで残す
+  const [unread, setUnread] = useState<Record<PtyId, boolean>>({});
 
   const [shells, setShells] = useState<Session[]>([]);
   const [activeShell, setActiveShell] = useState<Record<string, number>>({});
@@ -90,7 +90,10 @@ function App() {
   useEffect(() => {
     const unlisten = onStatus(({ id, status }) => {
       setStatuses((prev) => ({ ...prev, [id]: status }));
-      if (status.kind === "done") setLastLines((prev) => ({ ...prev, [id]: status.line }));
+      if (status.kind === "done") {
+        setLastLines((prev) => ({ ...prev, [id]: status.line }));
+        setUnread((prev) => ({ ...prev, [id]: true }));
+      }
     });
     return () => {
       unlisten.then((stop) => stop());
@@ -119,11 +122,10 @@ function App() {
   const selectedId = selected === undefined ? undefined : claudeIds[selected];
   const rawStatus = selectedId === undefined ? undefined : statuses[selectedId];
   const selectedStatus = rawStatus && settle(rawStatus, selected === undefined ? undefined : titles[selected]);
+  // 選択中に done が届いても消えないよう、選んだ claude が変わったときだけ既読にする
   useEffect(() => {
-    if (selectedId !== undefined && selectedStatus) {
-      setSeen((prev) => ({ ...prev, [selectedId]: selectedStatus }));
-    }
-  }, [selectedId, selectedStatus]);
+    if (selectedId !== undefined) setUnread((prev) => ({ ...prev, [selectedId]: false }));
+  }, [selectedId]);
 
   function run(shortcut: Shortcut) {
     switch (shortcut.type) {
@@ -288,8 +290,8 @@ function App() {
       .map((s) => {
         const id = claudeIds[s.key];
         const status = settle((id !== undefined && statuses[id]) || IDLE, titles[s.key]);
-        const unread = s.key !== selected && status.kind === "done" && seen[id] !== status;
-        return { key: s.key, label: sessionLabel(s, titles[s.key]), status, unread, persona: s.persona };
+        const isUnread = status.kind === "done" && id !== undefined && unread[id] === true;
+        return { key: s.key, label: sessionLabel(s, titles[s.key]), status, unread: isUnread, persona: s.persona };
       }),
   }));
 
@@ -332,6 +334,7 @@ function App() {
               onSpawn={(id) => setClaudeIds((prev) => ({ ...prev, [s.key]: id }))}
               onTitle={(t) => setTitles((prev) => ({ ...prev, [s.key]: t }))}
               onFocus={() => setPanelFocused(false)}
+              onTouch={(id) => setUnread((prev) => ({ ...prev, [id]: false }))}
               active={s.key === selected}
               focused={s.key === selected && !panelFocused}
             />

@@ -11,12 +11,13 @@ type Props = {
   onSpawn?: (id: PtyId) => void;
   onTitle?: (title: string) => void;
   onFocus?: () => void;
+  onTouch?: (id: PtyId) => void;
   active: boolean;
   focused: boolean;
   copyOnSelect?: boolean;
 };
 
-export function Terminal({ spawn, onSpawn, onTitle, onFocus, active, focused, copyOnSelect }: Props) {
+export function Terminal({ spawn, onSpawn, onTitle, onFocus, onTouch, active, focused, copyOnSelect }: Props) {
   const ref = useRef<HTMLDivElement>(null);
   const termRef = useRef<XTerm>(null);
 
@@ -71,6 +72,14 @@ export function Terminal({ spawn, onSpawn, onTitle, onFocus, active, focused, co
       if (copyOnSelect && term.hasSelection()) navigator.clipboard.writeText(term.getSelection());
     };
     el.addEventListener("mouseup", handleMouseUp);
+    // focusin は Cmd+数字で切り替えただけでも来る。term.onScroll は出力で画面が送られたときも来る。
+    // onData は xterm が問い合わせに自動で返す応答でも来る。どれも人が触った合図にならないので、DOM の操作だけを拾う。
+    // xterm がキーやホイールのイベントを止めるため、キャプチャで先に受け取る
+    const handleTouch = () => {
+      if (onTouch) idPromise.then(onTouch);
+    };
+    const touchEvents = ["keydown", "mousedown", "wheel"] as const;
+    for (const type of touchEvents) el.addEventListener(type, handleTouch, { capture: true, passive: true });
     // コールバック内で同期的に fit するとサイズ変更が同じフレームで連鎖し、"ResizeObserver loop" エラーになる
     const observer = new ResizeObserver(() => requestAnimationFrame(() => fit.fit()));
     observer.observe(el);
@@ -79,6 +88,7 @@ export function Terminal({ spawn, onSpawn, onTitle, onFocus, active, focused, co
       observer.disconnect();
       el.removeEventListener("focusin", handleFocus);
       el.removeEventListener("mouseup", handleMouseUp);
+      for (const type of touchEvents) el.removeEventListener(type, handleTouch, { capture: true });
       input.dispose();
       resize.dispose();
       title.dispose();

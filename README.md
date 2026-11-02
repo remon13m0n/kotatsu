@@ -63,7 +63,7 @@ claude --append-system-prompt-file characters/<name>.md --settings '<hook 設定
 | talking | 未実装（判定方法が未定。mock の「決めたいこと」） | 話し中 |
 | working | PreToolUse | 実行中のツール名と引数 |
 | waiting | Notification | 許可待ち（一覧で目立たせる） |
-| done | Stop | transcript の末尾の発言を吹き出しに出す。完了バッジはその claude を選んだら消す |
+| done | Stop | transcript の末尾の発言を吹き出しに出す。完了バッジは、その claude に切り替えるか、そのターミナルでキーを打つ・クリックする・ホイールでスクロールすると消す。選んでいる claude にも付く |
 | dead | プロセス終了 | 停止と終了コードを表示するだけ |
 
 ```ts
