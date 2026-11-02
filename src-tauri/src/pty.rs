@@ -151,7 +151,12 @@ pub fn pty_spawn_claude(
     // hook の URL に埋め込むため、起動前に ID を決める
     let id = ptys.next_id.fetch_add(1, Ordering::Relaxed);
 
-    let mut cmd = CommandBuilder::new("claude");
+    // claude を直接起動すると、PATH がアプリ起動時に / で取り込んだものに固まり、mise などがプロジェクトごとに切り替える
+    // node のバージョンが効かない。プロジェクトのフォルダで対話ログインシェルを通し、.zshrc に PATH を決めさせる
+    // ponytail: "$@" は sh 系の書き方なので fish では動かない。fish の人が使うなら $argv に分岐する
+    let shell = std::env::var("SHELL").unwrap_or_else(|_| "/bin/zsh".to_owned());
+    let mut cmd = CommandBuilder::new(shell);
+    cmd.args(["-ilc", "exec claude \"$@\"", "claude"]);
     // -n を付けるとタイトルがその名前に固定され、作業内容の要約で claude を見分けられなくなる
     if let Some(character) = character {
         // ファイルパスの一部になるため、ディレクトリをまたぐ値は受け付けない
