@@ -161,7 +161,8 @@ function App() {
           const key = currentDir === undefined ? undefined : activeShell[currentDir];
           return key === undefined ? undefined : closeShell(key);
         }
-        return selected === undefined ? undefined : closeSession(selected);
+        if (selected !== undefined) return closeSession(selected);
+        return currentDir === undefined ? undefined : closeProject(currentDir);
       case "selectTab": {
         if (!currentDir) return;
         const list = (panelFocused ? shells : sessions).filter((s) => s.dir === currentDir);
