@@ -8,7 +8,7 @@
     "build": "tsc && vite build",
     "preview": "vite preview",
     "tauri": "tauri",
-    "install-app": "tauri build --bundles app && osascript -e 'if application \"Kotatsu\" is running then tell application \"Kotatsu\" to quit' && rm -rf /Applications/Kotatsu.app && cp -R src-tauri/target/release/bundle/macos/Kotatsu.app /Applications/",
+    "install-app": "tauri build --bundles app && rm -rf /Applications/Kotatsu.app && cp -R src-tauri/target/release/bundle/macos/Kotatsu.app /Applications/ && osascript -e 'if application \"Kotatsu\" is running then tell application \"Kotatsu\" to quit'",
     "test": "node --test 'src/**/*.test.ts'"
   },
   "dependencies": {
