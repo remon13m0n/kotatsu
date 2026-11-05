@@ -8,7 +8,15 @@ import { Sidebar, type GroupView, type SidebarTab } from "./components/Sidebar";
 import { Terminal } from "./components/Terminal";
 import { CHARACTER, GREETINGS } from "./character";
 import { parseStatus } from "./git";
-import { gitStatus, onExplainer, onStatus, ptySpawnClaude, readExplainer } from "./ipc";
+import {
+  gitStatus,
+  onExplainer,
+  onExplainerUpdate,
+  onStatus,
+  ptySpawnClaude,
+  readExplainer,
+  setAutoZukai,
+} from "./ipc";
 import { shortcutOf, type Shortcut } from "./shortcuts";
 import type { CharacterStatus, ClaudeSession, Project, PtyId, Session } from "./types";
 import "./App.css";
@@ -17,6 +25,7 @@ const IDLE: CharacterStatus = { kind: "idle" };
 const GROUP_COLORS = 4;
 const STYLE_KEY = "portraitStyle";
 const PERSONA_KEY = "persona";
+const AUTO_ZUKAI_KEY = "autoZukai";
 
 const BUSY: ReadonlySet<CharacterStatus["kind"]> = new Set(["thinking", "talking", "working", "waiting"]);
 
@@ -96,11 +105,15 @@ function App() {
   const repo = gitState?.out === undefined ? undefined : parseStatus(gitState.out);
   const changes = repo?.files;
   const [explainerOpen, setExplainerOpen] = useState(false);
+  // 長い返答のたびに Haiku の利用分が増えるので、既定では切っておく
+  const [autoZukai, setAutoZukaiState] = useState(() => loadSetting(AUTO_ZUKAI_KEY, ["on", "off"], "off") === "on");
   const [explainers, setExplainers] = useState<Record<PtyId, string>>({});
   // 書いた直後に読むと Edit で直している途中の状態が出るため、パスだけ覚えておき完了時に読む
   const explainerPaths = useRef<Record<PtyId, string>>({});
   // イベントの購読は最初の 1 回だけなので、その中から最新の選択を見るために ref に置く
   const selectedIdRef = useRef<PtyId>(undefined);
+  // 書いている途中で閉じたペインを、続きが届くたびに開き直さないよう、開くのは書き始めの 1 回だけにする
+  const streaming = useRef(new Set<PtyId>());
 
   useEffect(() => {
     const unlisten = onStatus(({ id, status }) => {
@@ -120,11 +133,23 @@ function App() {
   }, []);
 
   useEffect(() => {
+    void setAutoZukai(autoZukai);
+  }, [autoZukai]);
+
+  useEffect(() => {
     const unlisten = onExplainer(({ id, path }) => {
       explainerPaths.current[id] = path;
     });
+    // 自動図解は claude の完了より後に裏で書かれていくので、届いた分から表示する
+    const unlistenUpdate = onExplainerUpdate(({ id, html, done }) => {
+      if (!streaming.current.has(id)) receiveExplainer(id, html);
+      else setExplainers((prev) => ({ ...prev, [id]: html }));
+      if (done) streaming.current.delete(id);
+      else streaming.current.add(id);
+    });
     return () => {
       unlisten.then((stop) => stop());
+      unlistenUpdate.then((stop) => stop());
     };
   }, []);
 
@@ -331,6 +356,11 @@ function App() {
     saveSetting(STYLE_KEY, next);
   }
 
+  function toggleAutoZukai() {
+    setAutoZukaiState(!autoZukai);
+    saveSetting(AUTO_ZUKAI_KEY, autoZukai ? "off" : "on");
+  }
+
   function togglePersona() {
     setPersona(!persona);
     saveSetting(PERSONA_KEY, persona ? "off" : "on");
@@ -357,6 +387,15 @@ function App() {
           <span className="topbar-dot" aria-hidden="true" />
           <span className="topbar-name">{currentProject.name}</span>
           {repo?.branch && <span>⎇ {repo.branch}</span>}
+          <button
+            type="button"
+            className="topbar-toggle topbar-auto-zukai"
+            aria-pressed={autoZukai}
+            title="長い返答のあと、裏で Haiku に図解させる"
+            onClick={toggleAutoZukai}
+          >
+            自動図解
+          </button>
           <button
             type="button"
             className="topbar-toggle"

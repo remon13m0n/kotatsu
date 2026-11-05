@@ -1,8 +1,10 @@
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use serde::Serialize;
 use serde_json::{Value, json};
-use tauri::{AppHandle, Emitter};
+use tauri::{AppHandle, Emitter, State};
 
 use crate::explainer;
 
@@ -30,11 +32,21 @@ struct ExplainerEvent {
 
 pub struct HookPort(pub u16);
 
+pub struct AutoZukai(pub Arc<AtomicBool>);
+
+// ponytail: 「長い返答」を文字数だけで決めている。コードブロックばかりの返答まで図解されるのが気になったら本文だけ数える
+const ZUKAI_MIN_CHARS: usize = 1000;
+
+#[tauri::command]
+pub fn set_auto_zukai(auto_zukai: State<'_, AutoZukai>, on: bool) {
+    auto_zukai.0.store(on, Ordering::Relaxed);
+}
+
 pub fn emit_status(app: &AppHandle, id: u32, status: CharacterStatus) {
     let _ = app.emit("status", StatusEvent { id, status });
 }
 
-pub fn start(app: AppHandle) -> Result<u16, String> {
+pub fn start(app: AppHandle, auto_zukai: Arc<AtomicBool>) -> Result<u16, String> {
     let server = tiny_http::Server::http("127.0.0.1:0").map_err(|e| e.to_string())?;
     let port = server.server_addr().to_ip().ok_or("not an IP listener")?.port();
 
@@ -52,6 +64,9 @@ pub fn start(app: AppHandle) -> Result<u16, String> {
                 }
                 if let Some(path) = written_explainer(&hook) {
                     let _ = app.emit("explainer", ExplainerEvent { id, path });
+                }
+                if let Some(message) = long_reply(&hook).filter(|_| auto_zukai.load(Ordering::Relaxed)) {
+                    explainer::generate(app.clone(), id, message.to_owned());
                 }
             }
         }
@@ -86,6 +101,14 @@ fn to_status(hook: &Value) -> Option<CharacterStatus> {
         "Stop" => Some(CharacterStatus::Done { line: text("last_assistant_message") }),
         _ => None,
     }
+}
+
+fn long_reply(hook: &Value) -> Option<&str> {
+    if hook["hook_event_name"] != "Stop" {
+        return None;
+    }
+    let message = hook["last_assistant_message"].as_str()?;
+    (message.chars().count() >= ZUKAI_MIN_CHARS).then_some(message)
 }
 
 // どの claude がどの図解を書いたかを、ファイル名の約束ではなく hook の書き込み先で結び付ける
@@ -137,6 +160,20 @@ mod tests {
     fn dead_serializes_exit_code_in_camel_case() {
         let status = serde_json::to_value(CharacterStatus::Dead { exit_code: 1 }).unwrap();
         assert_eq!(status, json!({ "kind": "dead", "exitCode": 1 }));
+    }
+
+    fn stop_with(len: usize) -> Value {
+        json!({ "hook_event_name": "Stop", "last_assistant_message": "あ".repeat(len) })
+    }
+
+    #[test]
+    fn reply_at_the_threshold_is_long() {
+        assert!(long_reply(&stop_with(ZUKAI_MIN_CHARS)).is_some());
+    }
+
+    #[test]
+    fn reply_below_the_threshold_is_not_long() {
+        assert_eq!(long_reply(&stop_with(ZUKAI_MIN_CHARS - 1)), None);
     }
 
     #[test]

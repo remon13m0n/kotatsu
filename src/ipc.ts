@@ -1,7 +1,7 @@
 import { Channel, invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { CHARACTER } from "./character";
-import type { ExplainerEvent, PtyId, StatusEvent } from "./types";
+import type { ExplainerEvent, ExplainerUpdate, PtyId, StatusEvent } from "./types";
 
 export type PtySpawner = (
   cols: number,
@@ -38,7 +38,11 @@ export const onStatus = (handler: (event: StatusEvent) => void) =>
 export const onExplainer = (handler: (event: ExplainerEvent) => void) =>
   listen<ExplainerEvent>("explainer", (e) => handler(e.payload));
 
+export const onExplainerUpdate = (handler: (event: ExplainerUpdate) => void) =>
+  listen<ExplainerUpdate>("explainer-update", (e) => handler(e.payload));
+
 export const readExplainer = (path: string) => invoke<string>("read_explainer", { path });
+export const setAutoZukai = (on: boolean) => invoke<void>("set_auto_zukai", { on });
 
 export const gitStatus = (dir: string) => invoke<string>("git_status", { dir });
 export const gitNumstat = (dir: string) => invoke<string>("git_numstat", { dir });

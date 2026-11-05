@@ -13,6 +13,8 @@ export type StatusEvent = { id: PtyId; status: CharacterStatus };
 
 export type ExplainerEvent = { id: PtyId; path: string };
 
+export type ExplainerUpdate = { id: PtyId; html: string; done: boolean };
+
 export type Project = { dir: string; name: string; color: number };
 
 // PtyId は spawn が終わるまで決まらないため、描画用の key は別に持つ
