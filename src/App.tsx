@@ -127,6 +127,16 @@ function App() {
     setLastSession((prev) => ({ ...prev, [selectedSession.dir]: selectedSession.key }));
   }, [selectedSession]);
 
+  // 異常終了はエラーを読めるよう残し、/exit などで正常に終えたものだけ閉じる
+  useEffect(() => {
+    const exited = sessions.find((s) => {
+      const id = claudeIds[s.key];
+      const status = id === undefined ? undefined : statuses[id];
+      return status?.kind === "dead" && status.exitCode === 0;
+    });
+    if (exited) void closeSession(exited.key);
+  }, [statuses]);
+
   const selectedId = selected === undefined ? undefined : claudeIds[selected];
   const rawStatus = selectedId === undefined ? undefined : statuses[selectedId];
   const selectedStatus = rawStatus && settle(rawStatus, selected === undefined ? undefined : titles[selected]);
