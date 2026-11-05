@@ -1,3 +1,4 @@
+mod explainer;
 mod git;
 mod hook_server;
 mod pty;
@@ -99,6 +100,7 @@ pub fn run() {
             zed::existing_paths,
             zed::open_in_zed,
             zed::zed_diff,
+            explainer::read_explainer,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

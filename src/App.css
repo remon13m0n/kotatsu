@@ -76,6 +76,85 @@ body,
   color: var(--fg);
 }
 
+.topbar-toggle {
+  padding: 2px 10px;
+  border: 1px solid var(--line-strong);
+  border-radius: 4px;
+  background: transparent;
+  color: var(--fg-muted);
+  font: inherit;
+  cursor: pointer;
+  margin-left: auto;
+}
+
+.topbar-toggle[aria-pressed="true"] {
+  border-color: var(--chara);
+  color: var(--chara);
+}
+
+.explainer {
+  position: relative;
+  flex: 1 1 0;
+  min-width: 280px;
+  /* サイドバー（320px）と、claude 側が読める最低限の 320px を残す */
+  max-width: calc(100% - 640px);
+  display: flex;
+  flex-direction: column;
+  border-left: 1px solid var(--line);
+  background: var(--bg-panel);
+}
+
+.explainer-resize {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: -4px;
+  z-index: 1;
+  width: 8px;
+  cursor: col-resize;
+  touch-action: none;
+}
+
+.explainer-resize:hover,
+.explainer-resize:focus-visible {
+  outline: none;
+  background: linear-gradient(90deg, transparent 3px, var(--chara) 3px 5px, transparent 5px);
+}
+
+.explainer[data-resizing="true"] .explainer-frame {
+  pointer-events: none;
+}
+
+.explainer-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 4px 8px 4px 12px;
+  border-bottom: 1px solid var(--line);
+  color: var(--fg-muted);
+}
+
+.explainer-close {
+  border: none;
+  background: transparent;
+  color: var(--fg-muted);
+  font: inherit;
+  font-size: 16px;
+  cursor: pointer;
+}
+
+.explainer-empty {
+  padding: 16px;
+  color: var(--fg-muted);
+}
+
+.explainer-frame {
+  flex: 1;
+  width: 100%;
+  border: none;
+  background: var(--bg);
+}
+
 .sidebar {
   width: 320px;
   flex-shrink: 0;
@@ -650,7 +729,8 @@ body,
 }
 
 .main {
-  flex: 1;
+  /* 図解ペイン（flex: 1）と並んだとき、黄金比で claude 側を広く取る */
+  flex: 1.618 1 0;
   min-width: 0;
   display: flex;
   flex-direction: column;

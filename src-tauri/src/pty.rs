@@ -168,6 +168,8 @@ pub fn pty_spawn_claude(
         cmd.arg("--append-system-prompt-file");
         cmd.arg(characters.join(format!("{character}.md")));
     }
+    // /zukai などの skill が、ブラウザを開かず kotatsu の図解ペインに任せるための目印
+    cmd.env("KOTATSU", "1");
     cmd.arg("--settings");
     cmd.arg(hook_server::settings_json(hook_port.0, id));
     cmd.cwd(dir);

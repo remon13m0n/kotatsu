@@ -4,6 +4,8 @@ use serde::Serialize;
 use serde_json::{Value, json};
 use tauri::{AppHandle, Emitter};
 
+use crate::explainer;
+
 #[derive(Serialize, Clone)]
 #[serde(tag = "kind", rename_all = "camelCase", rename_all_fields = "camelCase")]
 pub enum CharacterStatus {
@@ -18,6 +20,12 @@ pub enum CharacterStatus {
 struct StatusEvent {
     id: u32,
     status: CharacterStatus,
+}
+
+#[derive(Serialize, Clone)]
+struct ExplainerEvent {
+    id: u32,
+    path: String,
 }
 
 pub struct HookPort(pub u16);
@@ -41,6 +49,9 @@ pub fn start(app: AppHandle) -> Result<u16, String> {
             if let (Some(id), Ok(hook)) = (id, serde_json::from_str::<Value>(&body)) {
                 if let Some(status) = to_status(&hook) {
                     emit_status(&app, id, status);
+                }
+                if let Some(path) = written_explainer(&hook) {
+                    let _ = app.emit("explainer", ExplainerEvent { id, path });
                 }
             }
         }
@@ -75,6 +86,15 @@ fn to_status(hook: &Value) -> Option<CharacterStatus> {
         "Stop" => Some(CharacterStatus::Done { line: text("last_assistant_message") }),
         _ => None,
     }
+}
+
+// どの claude がどの図解を書いたかを、ファイル名の約束ではなく hook の書き込み先で結び付ける
+fn written_explainer(hook: &Value) -> Option<String> {
+    if hook["hook_event_name"] != "PostToolUse" || !matches!(hook["tool_name"].as_str()?, "Write" | "Edit") {
+        return None;
+    }
+    let path = explainer::explainer_path(hook["tool_input"]["file_path"].as_str()?)?;
+    Some(path.to_string_lossy().into_owned())
 }
 
 fn summarize(tool_input: &Value) -> String {

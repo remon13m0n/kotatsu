@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { confirm, open } from "@tauri-apps/plugin-dialog";
+import { ExplainerPane } from "./components/ExplainerPane";
 import { GitPanel, usePoll } from "./components/GitPanel";
 import { Portrait, type PortraitStyle } from "./components/Portrait";
 import { ShellPanel } from "./components/ShellPanel";
@@ -7,7 +8,7 @@ import { Sidebar, type GroupView, type SidebarTab } from "./components/Sidebar";
 import { Terminal } from "./components/Terminal";
 import { CHARACTER, GREETINGS } from "./character";
 import { parseStatus } from "./git";
-import { gitStatus, onStatus, ptySpawnClaude } from "./ipc";
+import { gitStatus, onExplainer, onStatus, ptySpawnClaude, readExplainer } from "./ipc";
 import { shortcutOf, type Shortcut } from "./shortcuts";
 import type { CharacterStatus, ClaudeSession, Project, PtyId, Session } from "./types";
 import "./App.css";
@@ -94,6 +95,12 @@ function App() {
   const gitState = usePoll(currentDir, gitStatus, gitTick);
   const repo = gitState?.out === undefined ? undefined : parseStatus(gitState.out);
   const changes = repo?.files;
+  const [explainerOpen, setExplainerOpen] = useState(false);
+  const [explainers, setExplainers] = useState<Record<PtyId, string>>({});
+  // 書いた直後に読むと Edit で直している途中の状態が出るため、パスだけ覚えておき完了時に読む
+  const explainerPaths = useRef<Record<PtyId, string>>({});
+  // イベントの購読は最初の 1 回だけなので、その中から最新の選択を見るために ref に置く
+  const selectedIdRef = useRef<PtyId>(undefined);
 
   useEffect(() => {
     const unlisten = onStatus(({ id, status }) => {
@@ -101,12 +108,35 @@ function App() {
       if (status.kind === "done") {
         setLastLines((prev) => ({ ...prev, [id]: status.line }));
         setUnread((prev) => ({ ...prev, [id]: true }));
+        const path = explainerPaths.current[id];
+        if (path === undefined) return;
+        delete explainerPaths.current[id];
+        showExplainer(id, path);
       }
     });
     return () => {
       unlisten.then((stop) => stop());
     };
   }, []);
+
+  useEffect(() => {
+    const unlisten = onExplainer(({ id, path }) => {
+      explainerPaths.current[id] = path;
+    });
+    return () => {
+      unlisten.then((stop) => stop());
+    };
+  }, []);
+
+  function receiveExplainer(id: PtyId, html: string) {
+    setExplainers((prev) => ({ ...prev, [id]: html }));
+    if (id === selectedIdRef.current) setExplainerOpen(true);
+  }
+
+  function showExplainer(id: PtyId, path: string) {
+    // 読めなくても図解が更新されないだけで、作業には困らない
+    readExplainer(path).then((html) => receiveExplainer(id, html), () => undefined);
+  }
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -138,6 +168,7 @@ function App() {
   }, [statuses]);
 
   const selectedId = selected === undefined ? undefined : claudeIds[selected];
+  selectedIdRef.current = selectedId;
   const rawStatus = selectedId === undefined ? undefined : statuses[selectedId];
   const selectedStatus = rawStatus && settle(rawStatus, selected === undefined ? undefined : titles[selected]);
   // 選択中に done が届いても消えないよう、選んだ claude が変わったときだけ既読にする
@@ -326,6 +357,14 @@ function App() {
           <span className="topbar-dot" aria-hidden="true" />
           <span className="topbar-name">{currentProject.name}</span>
           {repo?.branch && <span>⎇ {repo.branch}</span>}
+          <button
+            type="button"
+            className="topbar-toggle"
+            aria-pressed={explainerOpen}
+            onClick={() => setExplainerOpen(!explainerOpen)}
+          >
+            図解
+          </button>
         </header>
       )}
       <div className="app-body">
@@ -404,6 +443,12 @@ function App() {
             />
           )}
         </main>
+        {explainerOpen && (
+          <ExplainerPane
+            html={selectedId === undefined ? undefined : explainers[selectedId]}
+            onClose={() => setExplainerOpen(false)}
+          />
+        )}
       </div>
     </div>
   );
