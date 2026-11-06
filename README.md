@@ -94,6 +94,13 @@ hook 設定をファイルにしないのは、claude をプロジェクトの�
 | Stop | done | `last_assistant_message` |
 | （PTY のプロセス終了） | dead | 終了コード |
 
+## 構成図
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/architecture-dark.png">
+  <img src="docs/architecture.png" alt="Kotatsu の構成図。キー入力は xterm.js から PTY を通って Claude Code に届き、Claude Code の hook が tiny_http を通って React の表示に返る" width="100%">
+</picture>
+
 ## 技術スタック
 
 - Tauri v2（Rust）と React + TypeScript（Vite）
