@@ -502,7 +502,7 @@ body,
   justify-content: center;
   color: var(--chara);
   font-size: 10px;
-  white-space: nowrap;
+  white-space: pre;
 }
 
 .session[data-kind="dead"] .session-face {
@@ -677,9 +677,10 @@ body,
   color: var(--error);
 }
 
+/* nowrap だと末尾の空白が詰められ、コマごとの文字数を揃えた意味がなくなる */
 .portrait-face {
   font-size: 20px;
-  white-space: nowrap;
+  white-space: pre;
 }
 
 .portrait-placeholder[data-style="kaomoji"] {

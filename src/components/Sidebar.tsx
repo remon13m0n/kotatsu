@@ -1,7 +1,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { Menu } from "@tauri-apps/api/menu";
 import type { CharacterStatus, Project } from "../types";
-import { FACES } from "./Portrait";
+import { Face } from "./Portrait";
 
 export type SessionView = {
   key: number;
@@ -186,7 +186,7 @@ export function Sidebar({
                           }}
                         >
                           <span className="session-face" aria-hidden="true">
-                            {FACES[s.status.kind]}
+                            <Face kind={s.status.kind} />
                           </span>
                           <span className="session-body">
                             <span className="session-head">

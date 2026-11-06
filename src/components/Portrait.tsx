@@ -1,10 +1,11 @@
+import { useEffect, useState } from "react";
 import { CHARACTER } from "../character";
 import type { CharacterStatus } from "../types";
 
 type Kind = CharacterStatus["kind"];
 
 // 立ち絵がまだない状態でも区別できるよう、状態ごとの顔文字を代わりに出す
-export const FACES: Record<Kind, string> = {
+const FACES: Record<Kind, string> = {
   idle: "(-ω-)",
   thinking: "(｡-_-｡)",
   talking: "(´-ω-`)",
@@ -13,6 +14,32 @@ export const FACES: Record<Kind, string> = {
   done: "(-_-)b",
   dead: "(×_×)",
 };
+
+// サイドバーの一覧は 44px 四方の枠に 10px で出すので、どのコマも 8 文字程度に収める
+// 中央寄せで顔が左右にずれないよう、末尾を空白で埋めて文字数を揃える
+const FRAMES: Partial<Record<Kind, readonly string[]>> = {
+  thinking: ["(｡-_-｡)  ", "(｡-_-｡). ", "(｡-_-｡).."],
+  working: ["φ(¬_¬)  ", "φ(¬_¬)ｶ ", "φ(¬_¬)ｶﾘ"],
+};
+const FRAME_MS = 400;
+
+function useFace(kind: Kind): string {
+  const frames = FRAMES[kind];
+  const [tick, setTick] = useState(0);
+  useEffect(() => {
+    setTick(0);
+    // 位置が動かず文字が差し替わるだけで酔いの原因にならないので、視差効果を減らす設定でも止めない
+    if (!frames) return;
+    const id = setInterval(() => setTick((n) => n + 1), FRAME_MS);
+    return () => clearInterval(id);
+  }, [frames]);
+  return frames ? frames[tick % frames.length] : FACES[kind];
+}
+
+// 一覧の行ごとに useFace を呼ぶにはフックの置き場所になるコンポーネントが要る
+export function Face({ kind }: { kind: Kind }) {
+  return <>{useFace(kind)}</>;
+}
 
 const LABELS: Record<Kind, string> = {
   idle: "待機中",
@@ -50,6 +77,7 @@ type Props = {
 export function Portrait({ status, project, line, style, onToggleStyle }: Props) {
   const base = `../../characters/${CHARACTER}_${status.kind}`;
   const file = `${CHARACTER}_${status.kind}.png`;
+  const face = useFace(status.kind);
   const src = style === "illust" ? (IMAGES[`${base}.png`] ?? IMAGES[`${base}.svg`]) : undefined;
 
   return (
@@ -58,7 +86,7 @@ export function Portrait({ status, project, line, style, onToggleStyle }: Props)
         <img className="portrait-image" src={src} alt="" />
       ) : (
         <div className="portrait-image portrait-placeholder" data-style={style}>
-          <span className="portrait-face">{FACES[status.kind]}</span>
+          <span className="portrait-face">{face}</span>
           {style === "illust" && <span className="portrait-file">[立ち絵 {file}]</span>}
         </div>
       )}
