@@ -12,7 +12,8 @@ export function ExplainerPane({ html, onClose }: Props) {
   // iframe の上をカーソルが通ると pointermove が iframe 側に取られて止まるため、ドラッグ中は iframe に触らせない
   const [resizing, setResizing] = useState(false);
 
-  // pointer capture を取らないと、ドラッグ中にカーソルが xterm に入ったとき文字選択が始まってしまう
+  // pointer capture を取らないと、ドラッグ中にカーソルが xterm に入ったとき文字選択が始まってしまう。
+  // 終わりを pointerup で見ると、Cmd+Tab などで capture が外れたときにドラッグ中のまま残り、iframe に触れなくなる
   function startResize(e: PointerEvent<HTMLDivElement>) {
     e.preventDefault();
     e.currentTarget.setPointerCapture(e.pointerId);
@@ -58,7 +59,7 @@ export function ExplainerPane({ html, onClose }: Props) {
         tabIndex={0}
         onPointerDown={startResize}
         onPointerMove={resize}
-        onPointerUp={endResize}
+        onLostPointerCapture={endResize}
         onKeyDown={resizeByKey}
       />
       <header className="explainer-bar">
