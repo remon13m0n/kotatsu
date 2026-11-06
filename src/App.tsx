@@ -8,16 +8,7 @@ import { Sidebar, type GroupView, type SidebarTab } from "./components/Sidebar";
 import { Terminal } from "./components/Terminal";
 import { CHARACTER, GREETINGS } from "./character";
 import { parseStatus } from "./git";
-import {
-  gitStatus,
-  onExplainer,
-  onExplainerUpdate,
-  onStatus,
-  ptySpawnClaude,
-  readExplainer,
-  setAutoZukai,
-  zukaiLastReply,
-} from "./ipc";
+import { gitStatus, onExplainerUpdate, onStatus, ptySpawnClaude, setAutoZukai, zukaiLastReply } from "./ipc";
 import { shortcutOf, type Shortcut } from "./shortcuts";
 import type { CharacterStatus, ClaudeSession, Project, PtyId, Session } from "./types";
 import "./App.css";
@@ -108,8 +99,6 @@ function App() {
   // 長い返答のたびに Haiku の利用分が増えるので、起動するたびに切った状態から始める
   const [autoZukai, setAutoZukaiState] = useState(false);
   const [explainers, setExplainers] = useState<Record<PtyId, string>>({});
-  // 書いた直後に読むと Edit で直している途中の状態が出るため、パスだけ覚えておき完了時に読む
-  const explainerPaths = useRef<Record<PtyId, string>>({});
   // イベントの購読は最初の 1 回だけなので、その中から最新の選択を見るために ref に置く
   const selectedIdRef = useRef<PtyId>(undefined);
   // 書いている途中で閉じたペインを、続きが届くたびに開き直さないよう、開くのは書き始めの 1 回だけにする
@@ -121,10 +110,6 @@ function App() {
       if (status.kind === "done") {
         setLastLines((prev) => ({ ...prev, [id]: status.line }));
         setUnread((prev) => ({ ...prev, [id]: true }));
-        const path = explainerPaths.current[id];
-        if (path === undefined) return;
-        delete explainerPaths.current[id];
-        showExplainer(id, path);
       }
     });
     return () => {
@@ -137,31 +122,17 @@ function App() {
   }, [autoZukai]);
 
   useEffect(() => {
-    const unlisten = onExplainer(({ id, path }) => {
-      explainerPaths.current[id] = path;
-    });
     // 自動図解は claude の完了より後に裏で書かれていくので、届いた分から表示する
-    const unlistenUpdate = onExplainerUpdate(({ id, html, done }) => {
-      if (!streaming.current.has(id)) receiveExplainer(id, html);
-      else setExplainers((prev) => ({ ...prev, [id]: html }));
+    const unlisten = onExplainerUpdate(({ id, html, done }) => {
+      setExplainers((prev) => ({ ...prev, [id]: html }));
+      if (!streaming.current.has(id) && id === selectedIdRef.current) setExplainerOpen(true);
       if (done) streaming.current.delete(id);
       else streaming.current.add(id);
     });
     return () => {
       unlisten.then((stop) => stop());
-      unlistenUpdate.then((stop) => stop());
     };
   }, []);
-
-  function receiveExplainer(id: PtyId, html: string) {
-    setExplainers((prev) => ({ ...prev, [id]: html }));
-    if (id === selectedIdRef.current) setExplainerOpen(true);
-  }
-
-  function showExplainer(id: PtyId, path: string) {
-    // 読めなくても図解が更新されないだけで、作業には困らない
-    readExplainer(path).then((html) => receiveExplainer(id, html), () => undefined);
-  }
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -360,7 +331,7 @@ function App() {
     setAutoZukaiState(!autoZukai);
     // オンにしても次の長い返答までは何も出ないので、選んでいる claude に図解が無ければ直前の返答から作る
     if (autoZukai || selectedId === undefined) return;
-    if (explainers[selectedId] === undefined && !streaming.current.has(selectedId)) void zukaiLastReply(selectedId);
+    if (explainers[selectedId] === undefined) void zukaiLastReply(selectedId);
   }
 
   function togglePersona() {

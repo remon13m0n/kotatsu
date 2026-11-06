@@ -8,6 +8,7 @@ use portable_pty::{ChildKiller, CommandBuilder, MasterPty, PtySize, native_pty_s
 use tauri::ipc::{Channel, InvokeResponseBody};
 use tauri::{AppHandle, State};
 
+use crate::explainer::ZukaiState;
 use crate::hook_server::{self, CharacterStatus, HookPort};
 
 struct Session {
@@ -195,8 +196,9 @@ pub fn pty_resize(ptys: State<'_, Ptys>, id: u32, cols: u16, rows: u16) -> Resul
 }
 
 #[tauri::command]
-pub fn pty_kill(ptys: State<'_, Ptys>, id: u32) {
+pub fn pty_kill(ptys: State<'_, Ptys>, zukai: State<'_, ZukaiState>, id: u32) {
     if let Some(mut s) = ptys.sessions.lock().unwrap().remove(&id) {
         let _ = s.killer.kill();
     }
+    zukai.0.forget(id);
 }

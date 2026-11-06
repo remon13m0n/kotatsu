@@ -1,22 +1,132 @@
+use std::collections::HashMap;
 use std::io::{BufRead, BufReader, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use serde::Serialize;
 use serde_json::Value;
-use tauri::{AppHandle, Emitter};
+use tauri::{AppHandle, Emitter, State};
 
 // 作業中の claude と同じモデルだと図解に 1 分ほどかかるため、速さを優先する
 const ZUKAI_MODEL: &str = "haiku";
+// ponytail: 「長い返答」を文字数だけで決めている。コードブロックばかりの返答まで図解されるのが気になったら本文だけ数える
+const ZUKAI_MIN_CHARS: usize = 1000;
 // ponytail: 書き途中の HTML を丸ごと送り直すので、iframe が読み直されてスクロールが先頭に戻る。気になったら差分だけ送る
 const PROGRESS_INTERVAL: Duration = Duration::from_millis(500);
+// sandbox="" はスクリプトを止めても外部の画像などの読み込みは止めないため、返答に紛れた指示で中身を外へ送られないよう塞ぐ
+const CSP: &str =
+    r#"<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:">"#;
 
 #[derive(Serialize, Clone)]
 struct ExplainerUpdate {
     id: u32,
     html: String,
     done: bool,
+}
+
+#[derive(Default)]
+pub struct Zukai {
+    auto: AtomicBool,
+    sessions: Mutex<HashMap<u32, Session>>,
+}
+
+#[derive(Default)]
+struct Session {
+    // 自動図解をオンにした時点で、すでに終わっている返答も図解できるように覚えておく
+    last_reply: Option<String>,
+    // 書いた直後に読むと Edit で直している途中の状態が出るため、場所だけ覚えておき止まったときに読む
+    written: Option<PathBuf>,
+    // 新しい図解を始めたら、作りかけの古いほうを止めて、届く順で上書きし合わないようにする
+    generation: u64,
+}
+
+pub struct ZukaiState(pub Arc<Zukai>);
+
+impl Zukai {
+    fn with_session<T>(&self, id: u32, f: impl FnOnce(&mut Session) -> T) -> T {
+        f(self.sessions.lock().unwrap().entry(id).or_default())
+    }
+
+    fn begin(&self, id: u32) -> u64 {
+        self.with_session(id, |s| {
+            s.generation += 1;
+            s.generation
+        })
+    }
+
+    fn is_current(&self, id: u32, generation: u64) -> bool {
+        self.sessions.lock().unwrap().get(&id).is_some_and(|s| s.generation == generation)
+    }
+
+    // 閉じた claude の図解を作り続けて、使われない Haiku の分を払わないようにする
+    pub fn forget(&self, id: u32) {
+        self.sessions.lock().unwrap().remove(&id);
+    }
+}
+
+#[tauri::command]
+pub fn set_auto_zukai(zukai: State<'_, ZukaiState>, on: bool) {
+    zukai.0.auto.store(on, Ordering::Relaxed);
+}
+
+// 長さは問わない。図解がまだ無い claude で、ユーザーが自分で頼んだときに呼ぶため
+#[tauri::command]
+pub fn zukai_last_reply(app: AppHandle, zukai: State<'_, ZukaiState>, id: u32) {
+    if let Some(message) = zukai.0.with_session(id, |s| s.last_reply.clone()) {
+        generate(app, zukai.0.clone(), id, message);
+    }
+}
+
+// どの claude がどの図解を書いたかを、ファイル名の約束ではなく hook の書き込み先で結び付ける
+pub fn on_hook(app: &AppHandle, zukai: &Arc<Zukai>, id: u32, hook: &Value) {
+    match hook["hook_event_name"].as_str() {
+        Some("PostToolUse") => {
+            if let Some(path) = written_explainer(hook) {
+                zukai.with_session(id, |s| s.written = Some(path));
+            }
+        }
+        Some("Stop") => {
+            let Some(message) = hook["last_assistant_message"].as_str() else { return };
+            let written = zukai.with_session(id, |s| {
+                s.last_reply = Some(message.to_owned());
+                s.written.take()
+            });
+            if let Some(path) = written {
+                show_written(app, zukai, id, &path);
+            } else if is_long(message) && zukai.auto.load(Ordering::Relaxed) {
+                generate(app.clone(), zukai.clone(), id, message.to_owned());
+            }
+        }
+        _ => {}
+    }
+}
+
+fn is_long(message: &str) -> bool {
+    message.chars().count() >= ZUKAI_MIN_CHARS
+}
+
+fn written_explainer(hook: &Value) -> Option<PathBuf> {
+    if !matches!(hook["tool_name"].as_str()?, "Write" | "Edit" | "MultiEdit") {
+        return None;
+    }
+    within(&explainers_dir(), Path::new(hook["tool_input"]["file_path"].as_str()?))
+}
+
+fn show_written(app: &AppHandle, zukai: &Zukai, id: u32, path: &Path) {
+    zukai.begin(id);
+    // 書いてから読むまでの間に差し替えられても外を読まないよう、読む直前にもう一度確かめる
+    let html = within(&explainers_dir(), path)
+        .ok_or_else(|| "~/explainers の HTML ではありません".to_owned())
+        .and_then(|real| std::fs::read_to_string(real).map_err(|e| e.to_string()))
+        .map_or_else(|e| error_page(&e), |html| with_csp(&html));
+    emit(app, id, html, true);
+}
+
+fn emit(app: &AppHandle, id: u32, html: String, done: bool) {
+    let _ = app.emit("explainer-update", ExplainerUpdate { id, html, done });
 }
 
 fn explainers_dir() -> PathBuf {
@@ -30,22 +140,27 @@ fn within(dir: &Path, path: &Path) -> Option<PathBuf> {
     (is_html && real.starts_with(dir.canonicalize().ok()?)).then_some(real)
 }
 
-pub fn explainer_path(path: &str) -> Option<PathBuf> {
-    within(&explainers_dir(), Path::new(path))
-}
-
-#[tauri::command]
-pub async fn read_explainer(path: String) -> Result<String, String> {
-    let real = explainer_path(&path).ok_or_else(|| format!("~/explainers の HTML ではありません: {path}"))?;
-    std::fs::read_to_string(real).map_err(|e| e.to_string())
-}
-
 fn zukai_dir() -> PathBuf {
     Path::new(&std::env::var("HOME").unwrap_or_default()).join(".claude/skills/zukai")
 }
 
 fn page(css: &str, body: &str) -> String {
-    format!("<!DOCTYPE html><html lang=\"ja\"><head><meta charset=\"utf-8\"><style>{css}</style></head><body><main>{body}</main></body></html>")
+    format!("<!DOCTYPE html><html lang=\"ja\"><head><meta charset=\"utf-8\">{CSP}<style>{css}</style></head><body><main>{body}</main></body></html>")
+}
+
+fn error_page(message: &str) -> String {
+    page("", &format!("<p>図解を作れませんでした。</p><pre>{}</pre>", escape(message)))
+}
+
+// <head> より前に置くと doctype より前になって互換モードで描かれるため、<head> の直後に入れる
+fn with_csp(html: &str) -> String {
+    match html.find("<head>") {
+        Some(i) => {
+            let at = i + "<head>".len();
+            format!("{}{CSP}{}", &html[..at], &html[at..])
+        }
+        None => format!("{CSP}{html}"),
+    }
 }
 
 // 指示しても Haiku がコードフェンスで囲むことがあるので、表示の前に外す
@@ -64,21 +179,20 @@ fn escape(text: &str) -> String {
 }
 
 // 作業中の claude に続けて図解させると、終わるまで次の指示を出せず、HTML の分だけ文脈も膨らむ。別の claude に裏で作らせる
-pub fn generate(app: AppHandle, id: u32, message: String) {
+fn generate(app: AppHandle, zukai: Arc<Zukai>, id: u32, message: String) {
+    let generation = zukai.begin(id);
     std::thread::spawn(move || {
-        let emit = |html: String, done: bool| {
-            let _ = app.emit("explainer-update", ExplainerUpdate { id, html, done });
-        };
-        match run_zukai(&message, |html| emit(html, false)) {
-            Ok(html) => emit(html, true),
-            Err(e) => emit(page("", &format!("<p>図解を作れませんでした。</p><pre>{}</pre>", escape(&e))), true),
+        let current = || zukai.is_current(id, generation);
+        let result = run_zukai(&message, current, |html| emit(&app, id, html, false));
+        if current() {
+            emit(&app, id, result.unwrap_or_else(|e| error_page(&e)), true);
         }
     });
 }
 
 // ファイルの読み書きをツールでさせるとモデルとの往復が増え、毎回同じ CSS も書かせることになる。
 // 手順と CSS はプロンプトに入れ、本文だけを標準出力で受け取って、ここで CSS と組み合わせる
-fn run_zukai(message: &str, mut on_progress: impl FnMut(String)) -> Result<String, String> {
+fn run_zukai(message: &str, current: impl Fn() -> bool, on_progress: impl Fn(String)) -> Result<String, String> {
     let dir = zukai_dir();
     let read = |name: &str| std::fs::read_to_string(dir.join(name)).map_err(|e| format!("{name}: {e}"));
     let (skill, css) = (read("SKILL.md")?, read("style.css")?);
@@ -89,16 +203,16 @@ fn run_zukai(message: &str, mut on_progress: impl FnMut(String)) -> Result<Strin
          # 出力の決まり（下の手順より優先する）\n\
          - 出力は HTML だけ。最初の文字は < にする。説明、前置き、コードフェンスは書かない\n\
          - 下の CSS が適用された <main> の中身だけを書く。<html> <head> <style> は書かない\n\
-         - クラスは下の CSS にあるものだけを使う\n\
-         - ツールは使わない\n\n# 図解の手順\n\n{skill}\n\n# CSS\n\n{css}"
+         - クラスは下の CSS にあるものだけを使う\n\n# 図解の手順\n\n{skill}\n\n# CSS\n\n{css}"
     );
 
     // 文章は数千文字になるので、引数ではなく標準入力で渡す。thinking に 10 秒ほどかかるため effort を下げる。
     // 図解のたびに、返答の本文が丸ごと入ったセッションの記録が溜まらないようにする。
     // ユーザー設定を読むと普段の claude 用の hook やプラグインまで動き、通知が鳴ったり指示が混ざったりする。
-    // --bare は OAuth のログインを読まないため使えず、設定の読み込み元だけを絞る（一時フォルダにプロジェクト設定はない）
+    // --bare は OAuth のログインを読まないため使えず、設定の読み込み元だけを絞る（一時フォルダにプロジェクト設定はない）。
+    // ツールは、返答に紛れた指示で一時フォルダのファイルを読まれないよう、プロンプトで頼むだけでなく渡さない
     let mut child = Command::new("claude")
-        .args(["-p", "--model", ZUKAI_MODEL, "--effort", "low", "--no-session-persistence"])
+        .args(["-p", "--model", ZUKAI_MODEL, "--effort", "low", "--no-session-persistence", "--tools", ""])
         .args(["--setting-sources", "project", "--system-prompt", &system])
         .args(["--output-format", "stream-json", "--verbose", "--include-partial-messages"])
         .current_dir(std::env::temp_dir())
@@ -108,12 +222,20 @@ fn run_zukai(message: &str, mut on_progress: impl FnMut(String)) -> Result<Strin
         .stderr(Stdio::null())
         .spawn()
         .map_err(|e| e.to_string())?;
-    child.stdin.take().ok_or("no stdin")?.write_all(message.as_bytes()).map_err(|e| e.to_string())?;
+    // claude が読む前に落ちると書き込みは Broken pipe になるが、原因は終了コードのほうが表すので、ここでは止めない
+    if let Some(mut stdin) = child.stdin.take() {
+        let _ = stdin.write_all(message.as_bytes());
+    }
 
     let mut body = String::new();
     let mut last = Instant::now();
-    for line in BufReader::new(child.stdout.take().ok_or("no stdout")?).lines() {
-        let Ok(event) = serde_json::from_str::<Value>(&line.map_err(|e| e.to_string())?) else { continue };
+    let stdout = child.stdout.take().expect("stdout is piped");
+    for line in BufReader::new(stdout).lines().map_while(Result::ok) {
+        if !current() {
+            let _ = child.kill();
+            break;
+        }
+        let Ok(event) = serde_json::from_str::<Value>(&line) else { continue };
         if let Some(text) = text_delta(&event) {
             body.push_str(text);
             if last.elapsed() >= PROGRESS_INTERVAL {
@@ -146,6 +268,44 @@ mod tests {
         std::fs::write(root.join("explainers/a.md"), "a").unwrap();
         std::fs::write(root.join("secret.html"), "secret").unwrap();
         root
+    }
+
+    #[test]
+    fn reply_at_the_threshold_is_long() {
+        assert!(is_long(&"あ".repeat(ZUKAI_MIN_CHARS)));
+    }
+
+    #[test]
+    fn reply_below_the_threshold_is_not_long() {
+        assert!(!is_long(&"あ".repeat(ZUKAI_MIN_CHARS - 1)));
+    }
+
+    #[test]
+    fn newer_generation_makes_older_one_stale() {
+        let zukai = Zukai::default();
+        let older = zukai.begin(1);
+        let newer = zukai.begin(1);
+        assert!(!zukai.is_current(1, older));
+        assert!(zukai.is_current(1, newer));
+    }
+
+    #[test]
+    fn forgotten_session_has_no_current_generation() {
+        let zukai = Zukai::default();
+        let generation = zukai.begin(1);
+        zukai.forget(1);
+        assert!(!zukai.is_current(1, generation));
+    }
+
+    #[test]
+    fn csp_goes_right_after_head() {
+        let html = with_csp("<!DOCTYPE html><html><head><title>t</title></head></html>");
+        assert!(html.starts_with(&format!("<!DOCTYPE html><html><head>{CSP}<title>")));
+    }
+
+    #[test]
+    fn csp_is_prepended_when_there_is_no_head() {
+        assert_eq!(with_csp("<p>a</p>"), format!("{CSP}<p>a</p>"));
     }
 
     #[test]
@@ -188,6 +348,13 @@ mod tests {
     fn rejects_escaping_with_parent_dir() {
         let root = fixture("escape");
         assert_eq!(within(&root.join("explainers"), &root.join("explainers/../secret.html")), None);
+    }
+
+    #[test]
+    fn rejects_symlink_pointing_outside_the_dir() {
+        let root = fixture("symlink");
+        std::os::unix::fs::symlink(root.join("secret.html"), root.join("explainers/link.html")).unwrap();
+        assert_eq!(within(&root.join("explainers"), &root.join("explainers/link.html")), None);
     }
 
     #[test]

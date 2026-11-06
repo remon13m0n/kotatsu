@@ -1,13 +1,11 @@
-use std::collections::HashMap;
-use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Mutex};
+use std::sync::Arc;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use serde::Serialize;
 use serde_json::{Value, json};
-use tauri::{AppHandle, Emitter, State};
+use tauri::{AppHandle, Emitter};
 
-use crate::explainer;
+use crate::explainer::{self, Zukai};
 
 #[derive(Serialize, Clone)]
 #[serde(tag = "kind", rename_all = "camelCase", rename_all_fields = "camelCase")]
@@ -25,40 +23,7 @@ struct StatusEvent {
     status: CharacterStatus,
 }
 
-#[derive(Serialize, Clone)]
-struct ExplainerEvent {
-    id: u32,
-    path: String,
-}
-
 pub struct HookPort(pub u16);
-
-#[derive(Default)]
-pub struct Zukai {
-    auto: AtomicBool,
-    // 自動図解をオンにした時点で、すでに終わっている返答も図解できるように覚えておく
-    // ponytail: 閉じた claude の分も残る。返答 1 件ずつなので、気になったら pty_kill で消す
-    last_replies: Mutex<HashMap<u32, String>>,
-}
-
-pub struct ZukaiState(pub Arc<Zukai>);
-
-// ponytail: 「長い返答」を文字数だけで決めている。コードブロックばかりの返答まで図解されるのが気になったら本文だけ数える
-const ZUKAI_MIN_CHARS: usize = 1000;
-
-#[tauri::command]
-pub fn set_auto_zukai(zukai: State<'_, ZukaiState>, on: bool) {
-    zukai.0.auto.store(on, Ordering::Relaxed);
-}
-
-// 長さは問わない。図解がまだ無い claude で、ユーザーが自分で頼んだときに呼ぶため
-#[tauri::command]
-pub fn zukai_last_reply(app: AppHandle, zukai: State<'_, ZukaiState>, id: u32) {
-    let message = zukai.0.last_replies.lock().unwrap().get(&id).cloned();
-    if let Some(message) = message {
-        explainer::generate(app, id, message);
-    }
-}
 
 pub fn emit_status(app: &AppHandle, id: u32, status: CharacterStatus) {
     let _ = app.emit("status", StatusEvent { id, status });
@@ -80,15 +45,7 @@ pub fn start(app: AppHandle, zukai: Arc<Zukai>) -> Result<u16, String> {
                 if let Some(status) = to_status(&hook) {
                     emit_status(&app, id, status);
                 }
-                if let Some(path) = written_explainer(&hook) {
-                    let _ = app.emit("explainer", ExplainerEvent { id, path });
-                }
-                if let Some(message) = hook["last_assistant_message"].as_str().filter(|_| hook["hook_event_name"] == "Stop") {
-                    zukai.last_replies.lock().unwrap().insert(id, message.to_owned());
-                }
-                if let Some(message) = long_reply(&hook).filter(|_| zukai.auto.load(Ordering::Relaxed)) {
-                    explainer::generate(app.clone(), id, message.to_owned());
-                }
+                explainer::on_hook(&app, &zukai, id, &hook);
             }
         }
     });
@@ -122,23 +79,6 @@ fn to_status(hook: &Value) -> Option<CharacterStatus> {
         "Stop" => Some(CharacterStatus::Done { line: text("last_assistant_message") }),
         _ => None,
     }
-}
-
-fn long_reply(hook: &Value) -> Option<&str> {
-    if hook["hook_event_name"] != "Stop" {
-        return None;
-    }
-    let message = hook["last_assistant_message"].as_str()?;
-    (message.chars().count() >= ZUKAI_MIN_CHARS).then_some(message)
-}
-
-// どの claude がどの図解を書いたかを、ファイル名の約束ではなく hook の書き込み先で結び付ける
-fn written_explainer(hook: &Value) -> Option<String> {
-    if hook["hook_event_name"] != "PostToolUse" || !matches!(hook["tool_name"].as_str()?, "Write" | "Edit") {
-        return None;
-    }
-    let path = explainer::explainer_path(hook["tool_input"]["file_path"].as_str()?)?;
-    Some(path.to_string_lossy().into_owned())
 }
 
 fn summarize(tool_input: &Value) -> String {
@@ -181,20 +121,6 @@ mod tests {
     fn dead_serializes_exit_code_in_camel_case() {
         let status = serde_json::to_value(CharacterStatus::Dead { exit_code: 1 }).unwrap();
         assert_eq!(status, json!({ "kind": "dead", "exitCode": 1 }));
-    }
-
-    fn stop_with(len: usize) -> Value {
-        json!({ "hook_event_name": "Stop", "last_assistant_message": "あ".repeat(len) })
-    }
-
-    #[test]
-    fn reply_at_the_threshold_is_long() {
-        assert!(long_reply(&stop_with(ZUKAI_MIN_CHARS)).is_some());
-    }
-
-    #[test]
-    fn reply_below_the_threshold_is_not_long() {
-        assert_eq!(long_reply(&stop_with(ZUKAI_MIN_CHARS - 1)), None);
     }
 
     #[test]

@@ -84,10 +84,10 @@ pub fn run() {
         .menu(menu)
         .manage(pty::Ptys::default())
         .setup(|app| {
-            let zukai = Arc::new(hook_server::Zukai::default());
+            let zukai = Arc::new(explainer::Zukai::default());
             let port = hook_server::start(app.handle().clone(), zukai.clone())?;
             app.manage(hook_server::HookPort(port));
-            app.manage(hook_server::ZukaiState(zukai));
+            app.manage(explainer::ZukaiState(zukai));
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -104,9 +104,8 @@ pub fn run() {
             zed::existing_paths,
             zed::open_in_zed,
             zed::zed_diff,
-            explainer::read_explainer,
-            hook_server::set_auto_zukai,
-            hook_server::zukai_last_reply,
+            explainer::set_auto_zukai,
+            explainer::zukai_last_reply,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
