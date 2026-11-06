@@ -47,13 +47,35 @@ pub async fn existing_paths(dir: String, specs: Vec<String>) -> Vec<bool> {
         .collect()
 }
 
-// プロジェクトのフォルダも一緒に渡し、既存のウインドウがあればそこで開かせる
+// Zed は隠しフォルダや gitignore されたフォルダをプロジェクトの中と見なさず、ウインドウを探す手がかりにならない
+fn visible_subdir(dir: &str) -> Option<PathBuf> {
+    std::fs::read_dir(dir).ok()?.flatten().map(|e| e.path()).find(|p| {
+        p.is_dir()
+            && !p.file_name().is_some_and(|n| n.to_string_lossy().starts_with('.'))
+            && git(dir, &["check-ignore", "-q", &p.to_string_lossy()]).is_err()
+    })
+}
+
+// フォルダとファイルを一度に渡さないのは、Zed が両方を含むウインドウを探し、なければ新しく作るため。
+// プロジェクト外のファイルや gitignore された中のファイルは、どのウインドウにも含まれず、開くたびにウインドウが増える。
+// そこで先にプロジェクトのウインドウを前に出して終わるのを待ち、--existing でファイルだけを手前のウインドウに開かせる。
+// --add は手前ではなくウインドウ一覧の最後に足すうえ、ファイルをプロジェクトのフォルダとして加えてしまう
 #[tauri::command]
 pub async fn open_in_zed(dir: String, spec: String) -> Result<(), String> {
     let (path, position) = split_position(&spec);
     let target = format!("{}{position}", resolve(&dir, path).display());
-    Command::new(zed_cli()?)
-        .arg(&dir)
+    let zed = zed_cli()?;
+    // フォルダだけを渡すと、cli_default_open_behavior が new_window のとき開いているウインドウを探さず新しく作り、
+    // --existing を付けると、開いていないときに手前のウインドウのサイドバーへ入る。
+    // 中のフォルダも渡せば「開いていればそのウインドウ、なければ新しいウインドウ」になり、タブも増えない
+    let mut first = Command::new(&zed);
+    match visible_subdir(&dir) {
+        Some(sub) => first.arg(&dir).arg(sub),
+        None => first.arg("--existing").arg(&dir),
+    };
+    first.status().map_err(|e| e.to_string())?;
+    Command::new(&zed)
+        .arg("--existing")
         .arg(target)
         .spawn()
         .map(|_| ())
