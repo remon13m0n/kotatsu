@@ -16,6 +16,7 @@ import {
   ptySpawnClaude,
   readExplainer,
   setAutoZukai,
+  zukaiLastReply,
 } from "./ipc";
 import { shortcutOf, type Shortcut } from "./shortcuts";
 import type { CharacterStatus, ClaudeSession, Project, PtyId, Session } from "./types";
@@ -25,7 +26,6 @@ const IDLE: CharacterStatus = { kind: "idle" };
 const GROUP_COLORS = 4;
 const STYLE_KEY = "portraitStyle";
 const PERSONA_KEY = "persona";
-const AUTO_ZUKAI_KEY = "autoZukai";
 
 const BUSY: ReadonlySet<CharacterStatus["kind"]> = new Set(["thinking", "talking", "working", "waiting"]);
 
@@ -105,8 +105,8 @@ function App() {
   const repo = gitState?.out === undefined ? undefined : parseStatus(gitState.out);
   const changes = repo?.files;
   const [explainerOpen, setExplainerOpen] = useState(false);
-  // 長い返答のたびに Haiku の利用分が増えるので、既定では切っておく
-  const [autoZukai, setAutoZukaiState] = useState(() => loadSetting(AUTO_ZUKAI_KEY, ["on", "off"], "off") === "on");
+  // 長い返答のたびに Haiku の利用分が増えるので、起動するたびに切った状態から始める
+  const [autoZukai, setAutoZukaiState] = useState(false);
   const [explainers, setExplainers] = useState<Record<PtyId, string>>({});
   // 書いた直後に読むと Edit で直している途中の状態が出るため、パスだけ覚えておき完了時に読む
   const explainerPaths = useRef<Record<PtyId, string>>({});
@@ -358,7 +358,9 @@ function App() {
 
   function toggleAutoZukai() {
     setAutoZukaiState(!autoZukai);
-    saveSetting(AUTO_ZUKAI_KEY, autoZukai ? "off" : "on");
+    // オンにしても次の長い返答までは何も出ないので、選んでいる claude に図解が無ければ直前の返答から作る
+    if (autoZukai || selectedId === undefined) return;
+    if (explainers[selectedId] === undefined && !streaming.current.has(selectedId)) void zukaiLastReply(selectedId);
   }
 
   function togglePersona() {

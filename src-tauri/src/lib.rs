@@ -5,7 +5,6 @@ mod pty;
 mod zed;
 
 use std::sync::Arc;
-use std::sync::atomic::AtomicBool;
 
 use tauri::menu::{Menu, PredefinedMenuItem, Submenu};
 use tauri::{AppHandle, Manager};
@@ -85,10 +84,10 @@ pub fn run() {
         .menu(menu)
         .manage(pty::Ptys::default())
         .setup(|app| {
-            let auto_zukai = Arc::new(AtomicBool::new(false));
-            let port = hook_server::start(app.handle().clone(), auto_zukai.clone())?;
+            let zukai = Arc::new(hook_server::Zukai::default());
+            let port = hook_server::start(app.handle().clone(), zukai.clone())?;
             app.manage(hook_server::HookPort(port));
-            app.manage(hook_server::AutoZukai(auto_zukai));
+            app.manage(hook_server::ZukaiState(zukai));
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -107,6 +106,7 @@ pub fn run() {
             zed::zed_diff,
             explainer::read_explainer,
             hook_server::set_auto_zukai,
+            hook_server::zukai_last_reply,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

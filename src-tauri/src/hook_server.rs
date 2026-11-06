@@ -1,5 +1,6 @@
-use std::sync::Arc;
+use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use serde::Serialize;
@@ -32,21 +33,38 @@ struct ExplainerEvent {
 
 pub struct HookPort(pub u16);
 
-pub struct AutoZukai(pub Arc<AtomicBool>);
+#[derive(Default)]
+pub struct Zukai {
+    auto: AtomicBool,
+    // 自動図解をオンにした時点で、すでに終わっている返答も図解できるように覚えておく
+    // ponytail: 閉じた claude の分も残る。返答 1 件ずつなので、気になったら pty_kill で消す
+    last_replies: Mutex<HashMap<u32, String>>,
+}
+
+pub struct ZukaiState(pub Arc<Zukai>);
 
 // ponytail: 「長い返答」を文字数だけで決めている。コードブロックばかりの返答まで図解されるのが気になったら本文だけ数える
 const ZUKAI_MIN_CHARS: usize = 1000;
 
 #[tauri::command]
-pub fn set_auto_zukai(auto_zukai: State<'_, AutoZukai>, on: bool) {
-    auto_zukai.0.store(on, Ordering::Relaxed);
+pub fn set_auto_zukai(zukai: State<'_, ZukaiState>, on: bool) {
+    zukai.0.auto.store(on, Ordering::Relaxed);
+}
+
+// 長さは問わない。図解がまだ無い claude で、ユーザーが自分で頼んだときに呼ぶため
+#[tauri::command]
+pub fn zukai_last_reply(app: AppHandle, zukai: State<'_, ZukaiState>, id: u32) {
+    let message = zukai.0.last_replies.lock().unwrap().get(&id).cloned();
+    if let Some(message) = message {
+        explainer::generate(app, id, message);
+    }
 }
 
 pub fn emit_status(app: &AppHandle, id: u32, status: CharacterStatus) {
     let _ = app.emit("status", StatusEvent { id, status });
 }
 
-pub fn start(app: AppHandle, auto_zukai: Arc<AtomicBool>) -> Result<u16, String> {
+pub fn start(app: AppHandle, zukai: Arc<Zukai>) -> Result<u16, String> {
     let server = tiny_http::Server::http("127.0.0.1:0").map_err(|e| e.to_string())?;
     let port = server.server_addr().to_ip().ok_or("not an IP listener")?.port();
 
@@ -65,7 +83,10 @@ pub fn start(app: AppHandle, auto_zukai: Arc<AtomicBool>) -> Result<u16, String>
                 if let Some(path) = written_explainer(&hook) {
                     let _ = app.emit("explainer", ExplainerEvent { id, path });
                 }
-                if let Some(message) = long_reply(&hook).filter(|_| auto_zukai.load(Ordering::Relaxed)) {
+                if let Some(message) = hook["last_assistant_message"].as_str().filter(|_| hook["hook_event_name"] == "Stop") {
+                    zukai.last_replies.lock().unwrap().insert(id, message.to_owned());
+                }
+                if let Some(message) = long_reply(&hook).filter(|_| zukai.auto.load(Ordering::Relaxed)) {
                     explainer::generate(app.clone(), id, message.to_owned());
                 }
             }

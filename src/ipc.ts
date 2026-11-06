@@ -43,6 +43,7 @@ export const onExplainerUpdate = (handler: (event: ExplainerUpdate) => void) =>
 
 export const readExplainer = (path: string) => invoke<string>("read_explainer", { path });
 export const setAutoZukai = (on: boolean) => invoke<void>("set_auto_zukai", { on });
+export const zukaiLastReply = (id: PtyId) => invoke<void>("zukai_last_reply", { id });
 
 export const gitStatus = (dir: string) => invoke<string>("git_status", { dir });
 export const gitNumstat = (dir: string) => invoke<string>("git_numstat", { dir });
