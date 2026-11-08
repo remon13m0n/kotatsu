@@ -81,7 +81,7 @@ pub async fn open_in_zed(dir: String, spec: String) -> Result<(), String> {
     Command::new(&zed)
         .arg("--existing")
         .arg(target)
-        .spawn()
+        .status()
         .map(|_| ())
         .map_err(|e| e.to_string())
 }
@@ -115,7 +115,7 @@ pub async fn zed_diff(dir: String, path: String) -> Result<(), String> {
         .arg("--diff")
         .arg(old_file)
         .arg(new_file)
-        .spawn()
+        .status()
         .map(|_| ())
         .map_err(|e| e.to_string())
 }
