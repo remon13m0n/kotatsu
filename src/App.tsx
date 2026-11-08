@@ -63,6 +63,12 @@ function saveSetting(key: string, value: string) {
   }
 }
 
+function without<V>(record: Record<number, V>, keys: number[]): Record<number, V> {
+  const next = { ...record };
+  for (const key of keys) delete next[key];
+  return next;
+}
+
 function App() {
   // モジュール変数にすると、開発中のホットリロードでモジュールだけ読み直されて 0 に戻り、
   // 残っている state の key と重なる。state と一緒に保持される ref に置く
@@ -103,9 +109,12 @@ function App() {
   const selectedIdRef = useRef<PtyId>(undefined);
   // 書いている途中で閉じたペインを、続きが届くたびに開き直さないよう、開くのは書き始めの 1 回だけにする
   const streaming = useRef(new Set<PtyId>());
+  // 閉じたあとに届く停止の通知や図解で、消した記録が作り直されないよう、開いている claude の分だけ受け付ける
+  const liveIds = useRef(new Set<PtyId>());
 
   useEffect(() => {
     const unlisten = onStatus(({ id, status }) => {
+      if (!liveIds.current.has(id)) return;
       setStatuses((prev) => ({ ...prev, [id]: status }));
       if (status.kind === "done") {
         setLastLines((prev) => ({ ...prev, [id]: status.line }));
@@ -124,6 +133,7 @@ function App() {
   useEffect(() => {
     // 自動図解は claude の完了より後に裏で書かれていくので、届いた分から表示する
     const unlisten = onExplainerUpdate(({ id, html, done }) => {
+      if (!liveIds.current.has(id)) return;
       setExplainers((prev) => ({ ...prev, [id]: html }));
       if (!streaming.current.has(id) && id === selectedIdRef.current) setExplainerOpen(true);
       if (done) streaming.current.delete(id);
@@ -265,11 +275,28 @@ function App() {
     });
   }
 
+  // 閉じた claude の状態や図解の HTML を残し続けると、長く使うほどメモリが増える
+  function forget(closed: Session[]) {
+    const keys = closed.map((s) => s.key);
+    const ids = keys.map((key) => claudeIds[key]).filter((id) => id !== undefined);
+    setClaudeIds((prev) => without(prev, keys));
+    setTitles((prev) => without(prev, keys));
+    setStatuses((prev) => without(prev, ids));
+    setLastLines((prev) => without(prev, ids));
+    setUnread((prev) => without(prev, ids));
+    setExplainers((prev) => without(prev, ids));
+    for (const id of ids) {
+      streaming.current.delete(id);
+      liveIds.current.delete(id);
+    }
+  }
+
   async function closeSession(key: number) {
     const session = sessions.find((s) => s.key === key);
     if (!session || !(await confirmBusy([session], "claude "))) return;
     const rest = sessions.filter((s) => s.key !== key);
     setSessions(rest);
+    forget([session]);
     // 右クリックでは選択中でない claude も閉じられるので、そのときは選択を動かさない
     setSelected((prev) => (prev === key ? rest.find((s) => s.dir === session.dir)?.key : prev));
   }
@@ -280,6 +307,7 @@ function App() {
     const rest = shells.filter((s) => s.key !== key);
     const next = rest.find((s) => s.dir === shell.dir);
     setShells(rest);
+    setTitles((prev) => without(prev, [key]));
     setActiveShell((prev) => {
       const { [shell.dir]: _, ...others } = prev;
       return next ? { ...others, [shell.dir]: next.key } : others;
@@ -293,6 +321,8 @@ function App() {
     const restSessions = sessions.filter((s) => s.dir !== dir);
     setProjects(restProjects);
     setSessions(restSessions);
+    forget(sessions.filter((s) => s.dir === dir));
+    setTitles((prev) => without(prev, shells.filter((s) => s.dir === dir).map((s) => s.key)));
     setShells((prev) => prev.filter((s) => s.dir !== dir));
     setActiveShell(({ [dir]: _, ...others }) => others);
     if (currentDir !== dir) return;
@@ -430,7 +460,10 @@ function App() {
                 key={s.key}
                 dir={s.dir}
                 spawn={ptySpawnClaude(s.dir, s.persona)}
-                onSpawn={(id) => setClaudeIds((prev) => ({ ...prev, [s.key]: id }))}
+                onSpawn={(id) => {
+                  liveIds.current.add(id);
+                  setClaudeIds((prev) => ({ ...prev, [s.key]: id }));
+                }}
                 onTitle={(t) => setTitles((prev) => ({ ...prev, [s.key]: t }))}
                 onFocus={() => setPanelFocused(false)}
                 onTouch={(id) => setUnread((prev) => ({ ...prev, [id]: false }))}
