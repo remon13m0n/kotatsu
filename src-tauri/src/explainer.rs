@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::io::{BufRead, BufReader, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
@@ -31,6 +31,8 @@ struct ExplainerUpdate {
 pub struct Zukai {
     auto: AtomicBool,
     sessions: Mutex<HashMap<u32, Session>>,
+    // 閉じた直後に Stop の hook が届くと、sessions から消しただけでは作り直されて図解が始まってしまう
+    closed: Mutex<HashSet<u32>>,
 }
 
 #[derive(Default)]
@@ -63,7 +65,12 @@ impl Zukai {
 
     // 閉じた claude の図解を作り続けて、使われない Haiku の分を払わないようにする
     pub fn forget(&self, id: u32) {
+        self.closed.lock().unwrap().insert(id);
         self.sessions.lock().unwrap().remove(&id);
+    }
+
+    fn is_closed(&self, id: u32) -> bool {
+        self.closed.lock().unwrap().contains(&id)
     }
 }
 
@@ -82,6 +89,9 @@ pub fn zukai_last_reply(app: AppHandle, zukai: State<'_, ZukaiState>, id: u32) {
 
 // どの claude がどの図解を書いたかを、ファイル名の約束ではなく hook の書き込み先で結び付ける
 pub fn on_hook(app: &AppHandle, zukai: &Arc<Zukai>, id: u32, hook: &Value) {
+    if zukai.is_closed(id) {
+        return;
+    }
     match hook["hook_event_name"].as_str() {
         Some("PostToolUse") => {
             if let Some(path) = written_explainer(hook) {
@@ -297,6 +307,7 @@ mod tests {
         let generation = zukai.begin(1);
         zukai.forget(1);
         assert!(!zukai.is_current(1, generation));
+        assert!(zukai.is_closed(1));
     }
 
     #[test]
