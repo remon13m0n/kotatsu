@@ -87,7 +87,12 @@ export function Terminal({ dir, spawn, onSpawn, onTitle, onFocus, onTouch, activ
     termRef.current = term;
 
     // spawn は非同期なので、解除が先に走っても PTY を取り残さないよう Promise ごと持つ
-    const idPromise = spawn(term.cols, term.rows, (data) => term.write(data));
+    // 起動に失敗したら理由をターミナルに出し、以降の入力やリサイズは送らない。
+    // 失敗のまま then をつなぐと、キー入力のたびに未処理の reject が出るため、決して解決しない Promise に差し替える
+    const idPromise = spawn(term.cols, term.rows, (data) => term.write(data)).catch((e: unknown) => {
+      term.write(`\r\n起動できませんでした: ${String(e)}\r\n`);
+      return new Promise<PtyId>(() => {});
+    });
     idPromise.then(onSpawn);
 
     const input = term.onData((data) => {
