@@ -43,7 +43,11 @@ fn resolve(dir: &str, path: &str) -> PathBuf {
 pub async fn existing_paths(dir: String, specs: Vec<String>) -> Vec<bool> {
     specs
         .iter()
-        .map(|spec| resolve(&dir, split_position(spec).0).exists())
+        // /net/ 以下は macOS の autofs が名前のホストへ接続しにいくため、ホバーしただけで外へ通信させない
+        .map(|spec| {
+            let path = resolve(&dir, split_position(spec).0);
+            !path.starts_with("/net") && path.exists()
+        })
         .collect()
 }
 
