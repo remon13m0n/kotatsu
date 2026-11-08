@@ -152,15 +152,17 @@ fn error_page(message: &str) -> String {
     page("", &format!("<p>図解を作れませんでした。</p><pre>{}</pre>", escape(message)))
 }
 
-// <head> より前に置くと doctype より前になって互換モードで描かれるため、<head> の直後に入れる
+// <head> の後ろに入れると、それより前に書かれた <img> などは CSP が効く前に読み込まれる。
+// 先頭に置くと doctype より前になって互換モードで描かれるため、doctype の直後に入れる
 fn with_csp(html: &str) -> String {
-    match html.find("<head>") {
-        Some(i) => {
-            let at = i + "<head>".len();
-            format!("{}{CSP}{}", &html[..at], &html[at..])
-        }
-        None => format!("{CSP}{html}"),
-    }
+    let at = doctype_end(html).unwrap_or(0);
+    format!("{}{CSP}{}", &html[..at], &html[at..])
+}
+
+fn doctype_end(html: &str) -> Option<usize> {
+    let rest = html.trim_start();
+    rest.get(..9).filter(|tag| tag.eq_ignore_ascii_case("<!doctype"))?;
+    Some(html.len() - rest.len() + rest.find('>')? + 1)
 }
 
 // 指示しても Haiku がコードフェンスで囲むことがあるので、表示の前に外す
@@ -213,7 +215,7 @@ fn run_zukai(message: &str, current: impl Fn() -> bool, on_progress: impl Fn(Str
     // ツールは、返答に紛れた指示で一時フォルダのファイルを読まれないよう、プロンプトで頼むだけでなく渡さない
     let mut child = Command::new("claude")
         .args(["-p", "--model", ZUKAI_MODEL, "--effort", "low", "--no-session-persistence", "--tools", ""])
-        .args(["--setting-sources", "project", "--system-prompt", &system])
+        .args(["--setting-sources", "project", "--strict-mcp-config", "--system-prompt", &system])
         .args(["--output-format", "stream-json", "--verbose", "--include-partial-messages"])
         .current_dir(std::env::temp_dir())
         .env("KOTATSU", "1")
@@ -298,9 +300,15 @@ mod tests {
     }
 
     #[test]
-    fn csp_goes_right_after_head() {
+    fn csp_goes_right_after_doctype() {
         let html = with_csp("<!DOCTYPE html><html><head><title>t</title></head></html>");
-        assert!(html.starts_with(&format!("<!DOCTYPE html><html><head>{CSP}<title>")));
+        assert!(html.starts_with(&format!("<!DOCTYPE html>{CSP}<html>")));
+    }
+
+    #[test]
+    fn csp_comes_before_images_written_ahead_of_head() {
+        let html = with_csp("<!doctype html><img src=\"https://example.com/x\"><!--<head>-->");
+        assert!(html.starts_with(&format!("<!doctype html>{CSP}<img")));
     }
 
     #[test]
