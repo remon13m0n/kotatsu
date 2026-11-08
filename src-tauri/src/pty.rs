@@ -2,6 +2,7 @@ use std::collections::HashMap;
 use std::io::{Read, Write};
 use std::path::Path;
 use std::sync::Mutex;
+use std::sync::mpsc::{self, Sender};
 use std::sync::atomic::{AtomicU32, Ordering};
 
 use portable_pty::{ChildKiller, CommandBuilder, MasterPty, PtySize, native_pty_system};
@@ -13,7 +14,7 @@ use crate::hook_server::{self, CharacterStatus, HookServer};
 
 struct Session {
     master: Box<dyn MasterPty + Send>,
-    writer: Box<dyn Write + Send>,
+    input: Sender<String>,
     killer: Box<dyn ChildKiller + Send + Sync>,
 }
 
@@ -51,7 +52,17 @@ fn spawn(
     let killer = child.clone_killer();
 
     let mut reader = pair.master.try_clone_reader().map_err(|e| e.to_string())?;
-    let writer = pair.master.take_writer().map_err(|e| e.to_string())?;
+    let mut writer = pair.master.take_writer().map_err(|e| e.to_string())?;
+
+    // 子が入力を読まないと PTY への書き込みは止まる。pty_write はメインスレッドで動くので、そこで書くと画面ごと固まる
+    let (input, queued) = mpsc::channel::<String>();
+    std::thread::spawn(move || {
+        for data in queued {
+            if writer.write_all(data.as_bytes()).is_err() {
+                break;
+            }
+        }
+    });
 
     // JSON にすると 1 バイトが数文字の数値配列になるため、Raw で ArrayBuffer として送る
     // ponytail: フロー制御なし。大量出力でフロントが詰まるなら xterm の write コールバックで背圧をかける
@@ -73,7 +84,7 @@ fn spawn(
     ptys.sessions
         .lock()
         .unwrap()
-        .insert(id, Session { master: pair.master, writer, killer });
+        .insert(id, Session { master: pair.master, input, killer });
     Ok(())
 }
 
@@ -183,9 +194,9 @@ pub fn pty_spawn_claude(
 
 #[tauri::command]
 pub fn pty_write(ptys: State<'_, Ptys>, id: u32, data: String) -> Result<(), String> {
-    let mut sessions = ptys.sessions.lock().unwrap();
-    let s = sessions.get_mut(&id).ok_or("no such pty")?;
-    s.writer.write_all(data.as_bytes()).map_err(|e| e.to_string())
+    let sessions = ptys.sessions.lock().unwrap();
+    let s = sessions.get(&id).ok_or("no such pty")?;
+    s.input.send(data).map_err(|e| e.to_string())
 }
 
 #[tauri::command]
