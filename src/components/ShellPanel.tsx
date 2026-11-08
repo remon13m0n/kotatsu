@@ -43,7 +43,8 @@ export function ShellPanel({
   const [height, setHeight] = useState(220);
   const drag = useRef<{ y: number; height: number }>(null);
 
-  // pointer capture を取らないと、ドラッグ中にカーソルが xterm に入ったとき文字選択が始まってしまう
+  // pointer capture を取らないと、ドラッグ中にカーソルが xterm に入ったとき文字選択が始まってしまう。
+  // 終わりを pointerup で見ると、Cmd+Tab などで capture が外れたときにドラッグ中のまま残り、触れただけで高さが変わる
   function startResize(e: PointerEvent<HTMLDivElement>) {
     e.preventDefault();
     e.currentTarget.setPointerCapture(e.pointerId);
@@ -72,7 +73,7 @@ export function ShellPanel({
         tabIndex={0}
         onPointerDown={startResize}
         onPointerMove={resize}
-        onPointerUp={() => (drag.current = null)}
+        onLostPointerCapture={() => (drag.current = null)}
         onKeyDown={resizeByKey}
       />
       <div className="panel-bar">
