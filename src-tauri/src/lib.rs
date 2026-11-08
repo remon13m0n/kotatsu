@@ -85,8 +85,7 @@ pub fn run() {
         .manage(pty::Ptys::default())
         .setup(|app| {
             let zukai = Arc::new(explainer::Zukai::default());
-            let port = hook_server::start(app.handle().clone(), zukai.clone())?;
-            app.manage(hook_server::HookPort(port));
+            app.manage(hook_server::start(app.handle().clone(), zukai.clone())?);
             app.manage(explainer::ZukaiState(zukai));
             Ok(())
         })

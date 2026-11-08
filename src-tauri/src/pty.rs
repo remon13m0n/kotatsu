@@ -9,7 +9,7 @@ use tauri::ipc::{Channel, InvokeResponseBody};
 use tauri::{AppHandle, State};
 
 use crate::explainer::ZukaiState;
-use crate::hook_server::{self, CharacterStatus, HookPort};
+use crate::hook_server::{self, CharacterStatus, HookServer};
 
 struct Session {
     master: Box<dyn MasterPty + Send>,
@@ -142,7 +142,7 @@ pub fn pty_spawn(
 pub fn pty_spawn_claude(
     app: AppHandle,
     ptys: State<'_, Ptys>,
-    hook_port: State<'_, HookPort>,
+    hook: State<'_, HookServer>,
     dir: String,
     character: Option<String>,
     cols: u16,
@@ -172,7 +172,7 @@ pub fn pty_spawn_claude(
     // /zukai などの skill が、ブラウザを開かず kotatsu の図解ペインに任せるための目印
     cmd.env("KOTATSU", "1");
     cmd.arg("--settings");
-    cmd.arg(hook_server::settings_json(hook_port.0, id));
+    cmd.arg(hook_server::settings_json(&hook, id));
     cmd.cwd(dir);
 
     spawn(&ptys, id, cmd, cols, rows, on_data, move |exit_code| {

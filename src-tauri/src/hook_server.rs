@@ -1,3 +1,4 @@
+use std::io::Read;
 use std::sync::Arc;
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -23,25 +24,48 @@ struct StatusEvent {
     status: CharacterStatus,
 }
 
-pub struct HookPort(pub u16);
+pub struct HookServer {
+    port: u16,
+    // ブラウザで開いたページからも 127.0.0.1 へは POST できてしまうため、claude にだけ渡す合言葉を URL に入れる
+    token: String,
+}
 
 pub fn emit_status(app: &AppHandle, id: u32, status: CharacterStatus) {
     let _ = app.emit("status", StatusEvent { id, status });
 }
 
-pub fn start(app: AppHandle, zukai: Arc<Zukai>) -> Result<u16, String> {
+// 乱数のためだけにクレートを足さないよう、/dev/urandom を直接読む
+fn random_token() -> Result<String, String> {
+    let mut bytes = [0u8; 16];
+    std::fs::File::open("/dev/urandom")
+        .and_then(|mut f| f.read_exact(&mut bytes))
+        .map_err(|e| e.to_string())?;
+    Ok(bytes.iter().map(|b| format!("{b:02x}")).collect())
+}
+
+fn hook_id(url: &str, token: &str) -> Option<u32> {
+    url.strip_prefix("/hook/")?.strip_prefix(token)?.strip_prefix('/')?.parse().ok()
+}
+
+pub fn start(app: AppHandle, zukai: Arc<Zukai>) -> Result<HookServer, String> {
     let server = tiny_http::Server::http("127.0.0.1:0").map_err(|e| e.to_string())?;
     let port = server.server_addr().to_ip().ok_or("not an IP listener")?.port();
+    let token = random_token()?;
+    let expected = token.clone();
 
     std::thread::spawn(move || {
         for mut req in server.incoming_requests() {
-            let id = req.url().strip_prefix("/hook/").and_then(|s| s.parse::<u32>().ok());
+            let Some(id) = hook_id(req.url(), &expected) else {
+                // サーバーは 1 本のスレッドなので、合言葉の合わない相手の本文まで読むと、巨大な本文や遅い本文で本物の hook が止まる
+                let _ = req.respond(tiny_http::Response::empty(404));
+                continue;
+            };
             let mut body = String::new();
             let _ = req.as_reader().read_to_string(&mut body);
             // hook の応答を待つ間 claude は止まるので、解釈より先に返す
             let _ = req.respond(tiny_http::Response::empty(200));
 
-            if let (Some(id), Ok(hook)) = (id, serde_json::from_str::<Value>(&body)) {
+            if let Ok(hook) = serde_json::from_str::<Value>(&body) {
                 if let Some(status) = to_status(&hook) {
                     emit_status(&app, id, status);
                 }
@@ -49,11 +73,12 @@ pub fn start(app: AppHandle, zukai: Arc<Zukai>) -> Result<u16, String> {
             }
         }
     });
-    Ok(port)
+    Ok(HookServer { port, token })
 }
 
-pub fn settings_json(port: u16, id: u32) -> String {
-    let hooks = json!([{ "type": "http", "url": format!("http://127.0.0.1:{port}/hook/{id}"), "timeout": 5 }]);
+pub fn settings_json(hook: &HookServer, id: u32) -> String {
+    let url = format!("http://127.0.0.1:{}/hook/{}/{id}", hook.port, hook.token);
+    let hooks = json!([{ "type": "http", "url": url, "timeout": 5 }]);
     json!({
         "hooks": {
             "UserPromptSubmit": [{ "hooks": hooks }],
@@ -121,6 +146,18 @@ mod tests {
     fn dead_serializes_exit_code_in_camel_case() {
         let status = serde_json::to_value(CharacterStatus::Dead { exit_code: 1 }).unwrap();
         assert_eq!(status, json!({ "kind": "dead", "exitCode": 1 }));
+    }
+
+    #[test]
+    fn hook_url_with_the_token_gives_the_id() {
+        assert_eq!(hook_id("/hook/abc/3", "abc"), Some(3));
+    }
+
+    #[test]
+    fn hook_url_without_the_token_is_rejected() {
+        assert_eq!(hook_id("/hook/3", "abc"), None);
+        assert_eq!(hook_id("/hook/xyz/3", "abc"), None);
+        assert_eq!(hook_id("/hook/abcd/3", "abc"), None);
     }
 
     #[test]
