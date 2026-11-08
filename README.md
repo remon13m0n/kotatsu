@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="src-tauri/icons/128x128@2x.png" alt="Kotatsu のアイコン" width="128">
+</p>
+
 # Kotatsu
 
 キャラクターになりきった Claude Code と、複数のプロジェクトを並べて話しながら作業するためのデスクトップターミナル。
