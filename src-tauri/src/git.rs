@@ -4,6 +4,8 @@ use std::process::Command;
 pub fn git(dir: &str, args: &[&str]) -> Result<String, String> {
     let out = Command::new("git")
         .current_dir(dir)
+        // 開いただけで動く状態取得のたびに、リポジトリの .git/config が指す fsmonitor のコマンドまで実行させない
+        .args(["-c", "core.fsmonitor=false"])
         .args(args)
         // 認証を求められても入力する端末がなく、プロセスが止まったままになるため
         .env("GIT_TERMINAL_PROMPT", "0")
