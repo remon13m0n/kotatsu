@@ -180,9 +180,9 @@ export function Sidebar({
                           // WebView の既定のメニューは調べる・翻訳などしか出ず、閉じる操作を足せないのでネイティブのメニューに差し替える
                           onContextMenu={(e) => {
                             e.preventDefault();
-                            void Menu.new({ items: [{ text: "claude を閉じる", action: () => onCloseSession(s.key) }] }).then((m) =>
-                              m.popup(),
-                            );
+                            Menu.new({ items: [{ text: "claude を閉じる", action: () => onCloseSession(s.key) }] })
+                              .then((m) => m.popup())
+                              .catch((err: unknown) => console.error("メニューを開けませんでした", err));
                           }}
                         >
                           <span className="session-face" aria-hidden="true">
