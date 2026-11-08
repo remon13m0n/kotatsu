@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useEffectEvent, useRef } from "react";
 import { Terminal as XTerm, type IBufferLine } from "@xterm/xterm";
 import { FitAddon } from "@xterm/addon-fit";
 import "@xterm/xterm/css/xterm.css";
@@ -47,7 +47,18 @@ export function Terminal({ dir, spawn, onSpawn, onTitle, onFocus, onTouch, activ
   const ref = useRef<HTMLDivElement>(null);
   const termRef = useRef<XTerm>(null);
 
-  // props を依存に入れると、親が再描画するたびに PTY を作り直してしまうため、マウント時の値だけを使う
+  // props を依存に入れると、親が再描画するたびに PTY を作り直してしまう。effect の外から最新の props を読む
+  const start = useEffectEvent((cols: number, rows: number, onData: (data: Uint8Array) => void) =>
+    spawn(cols, rows, onData),
+  );
+  const open = useEffectEvent((target: string, url: boolean) => openLink(dir, target, url));
+  const existing = useEffectEvent((specs: string[]) => existingPaths(dir, specs));
+  const spawned = useEffectEvent((id: PtyId) => onSpawn?.(id));
+  const titled = useEffectEvent((t: string) => onTitle?.(t));
+  const focusedIn = useEffectEvent(() => onFocus?.());
+  const touched = useEffectEvent((id: PtyId) => onTouch?.(id));
+  const shouldCopy = useEffectEvent(() => copyOnSelect === true);
+
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
@@ -61,7 +72,7 @@ export function Terminal({ dir, spawn, onSpawn, onTitle, onFocus, onTouch, activ
       linkHandler: {
         allowNonHttpProtocols: true,
         activate: (e, uri) => {
-          if (e.metaKey) openLink(dir, uri, true);
+          if (e.metaKey) open(uri, true);
         },
       },
     });
@@ -89,11 +100,11 @@ export function Terminal({ dir, spawn, onSpawn, onTitle, onFocus, onTouch, activ
     // spawn は非同期なので、解除が先に走っても PTY を取り残さないよう Promise ごと持つ
     // 起動に失敗したら理由をターミナルに出し、以降の入力やリサイズは送らない。
     // 失敗のまま then をつなぐと、キー入力のたびに未処理の reject が出るため、決して解決しない Promise に差し替える
-    const idPromise = spawn(term.cols, term.rows, (data) => term.write(data)).catch((e: unknown) => {
+    const idPromise = start(term.cols, term.rows, (data) => term.write(data)).catch((e: unknown) => {
       term.write(`\r\n起動できませんでした: ${String(e)}\r\n`);
       return new Promise<PtyId>(() => {});
     });
-    idPromise.then(onSpawn);
+    void idPromise.then((id) => spawned(id));
 
     const input = term.onData((data) => {
       idPromise.then((id) => ptyWrite(id, data));
@@ -101,7 +112,7 @@ export function Terminal({ dir, spawn, onSpawn, onTitle, onFocus, onTouch, activ
     const resize = term.onResize(({ cols, rows }) => {
       idPromise.then((id) => ptyResize(id, cols, rows));
     });
-    const title = term.onTitleChange((t) => onTitle?.(t));
+    const title = term.onTitleChange((t) => titled(t));
     const links = term.registerLinkProvider({
       provideLinks(y, callback) {
         const line = term.buffer.active.getLine(y - 1);
@@ -109,7 +120,7 @@ export function Terminal({ dir, spawn, onSpawn, onTitle, onFocus, onTouch, activ
         const { text, cols } = cellText(line);
         const found = findLinks(text);
         const paths = found.filter((f) => !f.url);
-        const check = paths.length ? existingPaths(dir, paths.map((p) => p.text)) : Promise.resolve([]);
+        const check = paths.length ? existing(paths.map((p) => p.text)) : Promise.resolve([]);
         check.then(
           (exists) =>
             callback(
@@ -119,7 +130,7 @@ export function Terminal({ dir, spawn, onSpawn, onTitle, onFocus, onTouch, activ
                   range: { start: { x: cols[f.start] + 1, y }, end: { x: cols[f.end - 1] + 1, y } },
                   text: f.text,
                   activate: (e: MouseEvent) => {
-                    if (e.metaKey) openLink(dir, f.text, f.url);
+                    if (e.metaKey) open(f.text, f.url);
                   },
                 })),
             ),
@@ -128,18 +139,18 @@ export function Terminal({ dir, spawn, onSpawn, onTitle, onFocus, onTouch, activ
       },
     });
     // クリックでフォーカスが移ったときも、ショートカットの対象をこのターミナルにする
-    const handleFocus = () => onFocus?.();
+    const handleFocus = () => focusedIn();
     el.addEventListener("focusin", handleFocus);
     // onSelectionChange はドラッグ中の mousemove でも発火し、WebKit はユーザー操作の外からのクリップボード書き込みを拒むため mouseup で拾う
     const handleMouseUp = () => {
-      if (copyOnSelect && term.hasSelection()) navigator.clipboard.writeText(term.getSelection());
+      if (shouldCopy() && term.hasSelection()) navigator.clipboard.writeText(term.getSelection());
     };
     el.addEventListener("mouseup", handleMouseUp);
     // focusin は Cmd+数字で切り替えただけでも来る。term.onScroll は出力で画面が送られたときも来る。
     // onData は xterm が問い合わせに自動で返す応答でも来る。どれも人が触った合図にならないので、DOM の操作だけを拾う。
     // xterm がキーやホイールのイベントを止めるため、キャプチャで先に受け取る
     const handleTouch = () => {
-      if (onTouch) idPromise.then(onTouch);
+      void idPromise.then((id) => touched(id));
     };
     const touchEvents = ["keydown", "mousedown", "wheel"] as const;
     for (const type of touchEvents) el.addEventListener(type, handleTouch, { capture: true, passive: true });

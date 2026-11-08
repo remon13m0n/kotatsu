@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { confirm, open } from "@tauri-apps/plugin-dialog";
 import { ExplainerPane } from "./components/ExplainerPane";
 import { GitPanel, usePoll } from "./components/GitPanel";
@@ -10,7 +10,7 @@ import { CHARACTER, GREETINGS } from "./character";
 import { parseStatus } from "./git";
 import { gitStatus, onExplainerUpdate, onStatus, ptySpawnClaude, setAutoZukai, zukaiLastReply } from "./ipc";
 import { shortcutOf, type Shortcut } from "./shortcuts";
-import type { CharacterStatus, ClaudeSession, Project, PtyId, Session } from "./types";
+import type { CharacterStatus, ClaudeSession, ExplainerUpdate, Project, PtyId, Session, StatusEvent } from "./types";
 import "./App.css";
 
 const IDLE: CharacterStatus = { kind: "idle" };
@@ -75,9 +75,9 @@ function App() {
   const nextKey = useRef(0);
   const [projects, setProjects] = useState<Project[]>([]);
   // claude を全部閉じてもプロジェクトに留まれるよう、選択中の claude とは別に持つ
-  const [currentDir, setCurrentDir] = useState<string>();
+  const [chosenDir, setCurrentDir] = useState<string>();
   const [sessions, setSessions] = useState<ClaudeSession[]>([]);
-  const [selected, setSelected] = useState<number>();
+  const [chosenKey, setSelected] = useState<number>();
   const [claudeIds, setClaudeIds] = useState<Record<number, PtyId>>({});
   const [titles, setTitles] = useState<Record<number, string>>({});
   const [statuses, setStatuses] = useState<Record<PtyId, CharacterStatus>>({});
@@ -98,89 +98,73 @@ function App() {
   const [sidebarTab, setSidebarTab] = useState<SidebarTab>("projects");
   // ステージやコミットのあと、次のポーリングを待たずに読み直すためのきっかけ
   const [gitTick, setGitTick] = useState(0);
-  const gitState = usePoll(currentDir, gitStatus, gitTick);
-  const repo = gitState?.out === undefined ? undefined : parseStatus(gitState.out);
-  const changes = repo?.files;
   const [explainerOpen, setExplainerOpen] = useState(false);
   // 長い返答のたびに Haiku の利用分が増えるので、起動するたびに切った状態から始める
   const [autoZukai, setAutoZukaiState] = useState(false);
   const [explainers, setExplainers] = useState<Record<PtyId, string>>({});
-  // イベントの購読は最初の 1 回だけなので、その中から最新の選択を見るために ref に置く
-  const selectedIdRef = useRef<PtyId>(undefined);
   // 書いている途中で閉じたペインを、続きが届くたびに開き直さないよう、開くのは書き始めの 1 回だけにする
   const streaming = useRef(new Set<PtyId>());
   // 閉じたあとに届く停止の通知や図解で、消した記録が作り直されないよう、開いている claude の分だけ受け付ける
   const liveIds = useRef(new Set<PtyId>());
 
-  useEffect(() => {
-    const unlisten = onStatus(({ id, status }) => {
-      if (!liveIds.current.has(id)) return;
-      setStatuses((prev) => ({ ...prev, [id]: status }));
-      if (status.kind === "done") {
-        setLastLines((prev) => ({ ...prev, [id]: status.line }));
-        setUnread((prev) => ({ ...prev, [id]: true }));
-      }
-    });
-    return () => {
-      unlisten.then((stop) => stop());
-    };
-  }, []);
-
-  useEffect(() => {
-    void setAutoZukai(autoZukai);
-  }, [autoZukai]);
-
-  useEffect(() => {
-    // 自動図解は claude の完了より後に裏で書かれていくので、届いた分から表示する
-    const unlisten = onExplainerUpdate(({ id, html, done }) => {
-      if (!liveIds.current.has(id)) return;
-      setExplainers((prev) => ({ ...prev, [id]: html }));
-      if (!streaming.current.has(id) && id === selectedIdRef.current) setExplainerOpen(true);
-      if (done) streaming.current.delete(id);
-      else streaming.current.add(id);
-    });
-    return () => {
-      unlisten.then((stop) => stop());
-    };
-  }, []);
-
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      const shortcut = shortcutOf(e);
-      if (!shortcut) return;
-      e.preventDefault();
-      run(shortcut);
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  });
-
-  const selectedSession = sessions.find((s) => s.key === selected);
+  // 閉じたものを指したままにならないよう、選択は描画のたびに今の一覧から決める。
+  // 閉じる側で次の選択を計算すると、確認ダイアログを待つ間に一覧が変わったとき古い一覧で決めてしまう
+  const currentDir = projects.some((p) => p.dir === chosenDir) ? chosenDir : projects[0]?.dir;
+  const mine = sessions.filter((s) => s.dir === currentDir);
+  const selected = (
+    mine.find((s) => s.key === chosenKey) ??
+    mine.find((s) => currentDir !== undefined && s.key === lastSession[currentDir]) ??
+    mine[0]
+  )?.key;
   const currentProject = projects.find((p) => p.dir === currentDir);
-  useEffect(() => {
-    if (!selectedSession) return;
-    setCurrentDir(selectedSession.dir);
-    setLastSession((prev) => ({ ...prev, [selectedSession.dir]: selectedSession.key }));
-  }, [selectedSession]);
-
-  // 異常終了はエラーを読めるよう残し、/exit などで正常に終えたものだけ閉じる
-  useEffect(() => {
-    const exited = sessions.find((s) => {
-      const id = claudeIds[s.key];
-      const status = id === undefined ? undefined : statuses[id];
-      return status?.kind === "dead" && status.exitCode === 0;
-    });
-    if (exited) void closeSession(exited.key);
-  }, [statuses]);
-
   const selectedId = selected === undefined ? undefined : claudeIds[selected];
-  selectedIdRef.current = selectedId;
   const rawStatus = selectedId === undefined ? undefined : statuses[selectedId];
   const selectedStatus = rawStatus && settle(rawStatus, selected === undefined ? undefined : titles[selected]);
-  // 選択中に done が届いても消えないよう、選んだ claude が変わったときだけ既読にする
+  const gitState = usePoll(currentDir, gitStatus, gitTick);
+  const repo = gitState?.out === undefined ? undefined : parseStatus(gitState.out);
+  const changes = repo?.files;
+
+  const handleStatus = useEffectEvent(({ id, status }: StatusEvent) => {
+    if (!liveIds.current.has(id)) return;
+    setStatuses((prev) => ({ ...prev, [id]: status }));
+    if (status.kind === "done") {
+      setLastLines((prev) => ({ ...prev, [id]: status.line }));
+      setUnread((prev) => ({ ...prev, [id]: true }));
+    }
+    // 異常終了はエラーを読めるよう残し、/exit などで正常に終えたものだけ閉じる
+    if (status.kind === "dead" && status.exitCode === 0) {
+      const exited = sessions.find((s) => claudeIds[s.key] === id);
+      if (exited) removeSessions([exited]);
+    }
+  });
+
+  // 自動図解は claude の完了より後に裏で書かれていくので、届いた分から表示する
+  const handleExplainer = useEffectEvent(({ id, html, done }: ExplainerUpdate) => {
+    if (!liveIds.current.has(id)) return;
+    setExplainers((prev) => ({ ...prev, [id]: html }));
+    if (!streaming.current.has(id) && id === selectedId) setExplainerOpen(true);
+    if (done) streaming.current.delete(id);
+    else streaming.current.add(id);
+  });
+
+  const handleKey = useEffectEvent((e: KeyboardEvent) => {
+    const shortcut = shortcutOf(e);
+    if (!shortcut) return;
+    e.preventDefault();
+    run(shortcut);
+  });
+
   useEffect(() => {
-    if (selectedId !== undefined) setUnread((prev) => ({ ...prev, [selectedId]: false }));
-  }, [selectedId]);
+    const stopStatus = onStatus((e) => handleStatus(e));
+    const stopExplainer = onExplainerUpdate((e) => handleExplainer(e));
+    const onKey = (e: KeyboardEvent) => handleKey(e);
+    window.addEventListener("keydown", onKey);
+    return () => {
+      void stopStatus.then((stop) => stop());
+      void stopExplainer.then((stop) => stop());
+      window.removeEventListener("keydown", onKey);
+    };
+  }, []);
 
   function run(shortcut: Shortcut) {
     switch (shortcut.type) {
@@ -217,10 +201,9 @@ function App() {
   }
 
   function focusProject(dir: string) {
-    const mine = sessions.filter((s) => s.dir === dir);
-    const last = mine.find((s) => s.key === lastSession[dir]) ?? mine[0];
-    setCurrentDir(dir);
-    if (last) selectSession(last.key);
+    const inDir = sessions.filter((s) => s.dir === dir);
+    const last = inDir.find((s) => s.key === lastSession[dir]) ?? inDir[0];
+    if (last) selectSession(last.key, dir);
     else addSession(dir);
   }
 
@@ -241,17 +224,22 @@ function App() {
     setPanelFocused(!panelOpen);
   }
 
-  function selectSession(key: number) {
+  // 選択中に done が届いても消えないよう、既読にするのは選んだときだけにする
+  function selectSession(key: number, dir = sessions.find((s) => s.key === key)?.dir) {
     setSelected(key);
     setPanelFocused(false);
+    const id = claudeIds[key];
+    if (id !== undefined) setUnread((prev) => ({ ...prev, [id]: false }));
+    if (dir === undefined) return;
+    setCurrentDir(dir);
+    setLastSession((prev) => ({ ...prev, [dir]: key }));
   }
 
   function addSession(dir: string) {
     const key = nextKey.current++;
     const n = nextNumber(sessions, dir);
     setSessions((prev) => [...prev, { key, dir, n, persona }]);
-    setCurrentDir(dir);
-    selectSession(key);
+    selectSession(key, dir);
   }
 
   function addShell(dir: string) {
@@ -291,14 +279,17 @@ function App() {
     }
   }
 
+  // 確認ダイアログを待つ間に別の claude が閉じられていても、それを戻してしまわないよう最新の一覧から外す
+  function removeSessions(closed: Session[]) {
+    const keys = new Set(closed.map((s) => s.key));
+    setSessions((prev) => prev.filter((s) => !keys.has(s.key)));
+    forget(closed);
+  }
+
   async function closeSession(key: number) {
     const session = sessions.find((s) => s.key === key);
     if (!session || !(await confirmBusy([session], "claude "))) return;
-    const rest = sessions.filter((s) => s.key !== key);
-    setSessions(rest);
-    forget([session]);
-    // 右クリックでは選択中でない claude も閉じられるので、そのときは選択を動かさない
-    setSelected((prev) => (prev === key ? rest.find((s) => s.dir === session.dir)?.key : prev));
+    removeSessions([session]);
   }
 
   function closeShell(key: number) {
@@ -317,19 +308,11 @@ function App() {
 
   async function closeProject(dir: string) {
     if (!(await confirmBusy(sessions.filter((s) => s.dir === dir), "プロジェクト"))) return;
-    const restProjects = projects.filter((p) => p.dir !== dir);
-    const restSessions = sessions.filter((s) => s.dir !== dir);
-    setProjects(restProjects);
-    setSessions(restSessions);
-    forget(sessions.filter((s) => s.dir === dir));
+    setProjects((prev) => prev.filter((p) => p.dir !== dir));
+    removeSessions(sessions.filter((s) => s.dir === dir));
     setTitles((prev) => without(prev, shells.filter((s) => s.dir === dir).map((s) => s.key)));
     setShells((prev) => prev.filter((s) => s.dir !== dir));
     setActiveShell(({ [dir]: _, ...others }) => others);
-    if (currentDir !== dir) return;
-    const nextDir = restProjects[0]?.dir;
-    const mine = restSessions.filter((s) => s.dir === nextDir);
-    setCurrentDir(nextDir);
-    setSelected((mine.find((s) => nextDir && s.key === lastSession[nextDir]) ?? mine[0])?.key);
   }
 
   function selectShell(key: number) {
@@ -359,6 +342,7 @@ function App() {
 
   function toggleAutoZukai() {
     setAutoZukaiState(!autoZukai);
+    void setAutoZukai(!autoZukai);
     // オンにしても次の長い返答までは何も出ないので、選んでいる claude に図解が無ければ直前の返答から作る
     if (autoZukai || selectedId === undefined) return;
     if (explainers[selectedId] === undefined) void zukaiLastReply(selectedId);

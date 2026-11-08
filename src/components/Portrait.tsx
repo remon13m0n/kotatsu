@@ -27,7 +27,6 @@ function useFace(kind: Kind): string {
   const frames = FRAMES[kind];
   const [tick, setTick] = useState(0);
   useEffect(() => {
-    setTick(0);
     // 位置が動かず文字が差し替わるだけで酔いの原因にならないので、視差効果を減らす設定でも止めない
     if (!frames) return;
     const id = setInterval(() => setTick((n) => n + 1), FRAME_MS);
