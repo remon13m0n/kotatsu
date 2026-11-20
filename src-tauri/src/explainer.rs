@@ -129,7 +129,7 @@ fn show_written(app: &AppHandle, zukai: &Zukai, id: u32, path: &Path) {
     zukai.begin(id);
     // 書いてから読むまでの間に差し替えられても外を読まないよう、読む直前にもう一度確かめる
     let html = within(&explainers_dir(), path)
-        .ok_or_else(|| "~/explainers の HTML ではありません".to_owned())
+        .ok_or_else(|| "/tmp/explainers の HTML ではありません".to_owned())
         .and_then(|real| std::fs::read_to_string(real).map_err(|e| e.to_string()))
         .map_or_else(|e| error_page(&e), |html| with_csp(&html));
     emit(app, id, html, true);
@@ -139,11 +139,12 @@ fn emit(app: &AppHandle, id: u32, html: String, done: bool) {
     let _ = app.emit("explainer-update", ExplainerUpdate { id, html, done });
 }
 
+// 読んだ HTML はメモリに持つのでファイルを残す理由がなく、再起動で消える /tmp に置く
 fn explainers_dir() -> PathBuf {
-    Path::new(&std::env::var("HOME").unwrap_or_default()).join("explainers")
+    PathBuf::from("/tmp/explainers")
 }
 
-// claude が書いたパスをそのまま読むと、../ やシンボリックリンクで ~/explainers の外を読めてしまうため、実体のパスで確かめる
+// claude が書いたパスをそのまま読むと、../ やシンボリックリンクで /tmp/explainers の外を読めてしまうため、実体のパスで確かめる
 fn within(dir: &Path, path: &Path) -> Option<PathBuf> {
     let real = path.canonicalize().ok()?;
     let is_html = real.extension().is_some_and(|ext| ext == "html");

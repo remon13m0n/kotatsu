@@ -97,7 +97,7 @@ hook 設定をファイルにしないのは、claude をプロジェクトの�
 
 claude の長い返答を、図解した HTML にして右のペインに出す。図解は claude ごとに持ち、選んでいる claude の図解を表示する。図解の作り方は2つある。
 
-- claude に `/zukai` で頼む。`/zukai` skill は `KOTATSU` 環境変数があるとブラウザを開かず、`~/explainers/` に HTML を書くだけにする。kotatsu は PostToolUse の hook で書き込み先を覚え、Stop の hook で読み込んで表示する
+- claude に `/zukai` で頼む。`/zukai` skill は `KOTATSU` 環境変数があるとブラウザを開かず、`/tmp/explainers/` に HTML を書くだけにする。kotatsu は PostToolUse の hook で書き込み先を覚え、Stop の hook で読み込んで表示する
 - 上部の「自動図解」をオンにする。1000 文字以上の返答が終わるたびに、裏で Haiku（`claude -p --model haiku`）に図解させ、書けた分から表示する。オンにした時点で、選んでいる claude に図解がなければ、直前の返答も図解する。Haiku の利用分が増えるので、起動するたびにオフから始める
 
 自動図解は `~/.claude/skills/zukai/` の `SKILL.md`（手順）と `style.css`（見た目）を読んでプロンプトを組み立てる。どちらもないと図解は作れない。
