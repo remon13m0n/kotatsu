@@ -1135,3 +1135,12 @@ body,
 .terminal .xterm .xterm-viewport {
   scrollbar-width: none;
 }
+
+.image-view {
+  min-height: 0;
+  max-width: 100%;
+  margin: auto;
+  padding: 16px;
+  box-sizing: border-box;
+  object-fit: contain;
+}

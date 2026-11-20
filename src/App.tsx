@@ -9,7 +9,8 @@ import { Sidebar, type GroupView, type SidebarTab } from "./components/Sidebar";
 import { Terminal } from "./components/Terminal";
 import { CHARACTER, GREETINGS } from "./character";
 import { parseStatus } from "./git";
-import { gitDiff, gitShow, gitStatus, onExplainerUpdate, readProjectFile, readText, onStatus, ptySpawnClaude, setAutoZukai, zukaiLastReply } from "./ipc";
+import { imageType } from "./files";
+import { gitDiff, gitShow, gitStatus, onExplainerUpdate, readProjectFile, readProjectImage, readText, onStatus, ptySpawnClaude, setAutoZukai, zukaiLastReply } from "./ipc";
 import { shortcutOf, type Shortcut } from "./shortcuts";
 import type { CharacterStatus, ClaudeSession, ExplainerUpdate, FileView, Project, PtyId, Session, StatusEvent } from "./types";
 import "./App.css";
@@ -167,7 +168,8 @@ function App() {
       (e: unknown) => settle({ error: String(e) }),
     );
   }
-  const openFile = (dir: string, spec: string) => showFile(spec, false, readText(dir, spec), dir);
+  const openFile = (dir: string, spec: string) =>
+    showFile(spec, false, imageType(spec) ? readProjectImage(dir, spec) : readText(dir, spec), dir);
 
   const handleKey = useEffectEvent((e: KeyboardEvent) => {
     const shortcut = shortcutOf(e);
@@ -453,7 +455,7 @@ function App() {
                 tick={gitTick}
                 onOpen={(path) => {
                   const { dir } = currentProject;
-                  showFile(path, false, readProjectFile(dir, path), dir);
+                  showFile(path, false, imageType(path) ? readProjectImage(dir, path) : readProjectFile(dir, path), dir);
                 }}
               />
             ) : (
