@@ -20,6 +20,8 @@ export type FileView = {
   error?: string;
   // 開いている間に読み直す方法。中身が変わらないものは持たない
   reload?: () => Promise<string>;
+  // 同じパスの差分と中身を行き来する。行き先のないもの（コミット・画像・Cmd+クリックで開いたもの）は持たない
+  toggle?: () => void;
 };
 
 export type ExplainerUpdate = { id: PtyId; html: string; done: boolean };

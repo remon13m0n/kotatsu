@@ -107,6 +107,11 @@ export function ExplainerPane({ html, file, tab, color, onTab, onCloseFile, onCl
             プレビュー
           </button>
         )}
+        {shown?.toggle && (
+          <button type="button" className="explainer-mode" aria-pressed={shown.diff} onClick={shown.toggle}>
+            差分
+          </button>
+        )}
         <button type="button" className="explainer-close" aria-label="右ペインを閉じる" onClick={onClose}>
           ×
         </button>

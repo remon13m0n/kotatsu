@@ -157,8 +157,15 @@ function App() {
   });
 
   // live は中身が変わりうるものだけ。コミットは変わらず、画像は読み直すと重いので一度読むだけにする
-  function showFile(title: string, diff: boolean, load: () => Promise<string>, dir?: string, live = true) {
-    const view: FileView = { title, diff, dir, reload: live ? load : undefined };
+  function showFile(
+    title: string,
+    diff: boolean,
+    load: () => Promise<string>,
+    dir?: string,
+    live = true,
+    toggle?: () => void,
+  ) {
+    const view: FileView = { title, diff, dir, reload: live ? load : undefined, toggle };
     setFileView(view);
     setPaneTab("file");
     setExplainerOpen(true);
@@ -169,6 +176,13 @@ function App() {
       (e: unknown) => settle({ error: String(e) }),
     );
   }
+  // shortcut: git status のパスはリポジトリのルート基準なので、リポジトリの下のフォルダをプロジェクトとして開くと中身を読み違える。そう使う人が出たらルート基準で読むコマンドを足す
+  const openDiff = (dir: string, path: string) =>
+    showFile(path, true, () => gitDiff(dir, path), undefined, true, () => openProjectFile(dir, path));
+  const openProjectFile = (dir: string, path: string) =>
+    imageType(path)
+      ? showFile(path, false, () => readProjectImage(dir, path), dir, false)
+      : showFile(path, false, () => readProjectFile(dir, path), dir, true, () => openDiff(dir, path));
   const openFile = (dir: string, spec: string) =>
     imageType(spec)
       ? showFile(spec, false, () => readProjectImage(dir, spec), dir, false)
@@ -475,7 +489,7 @@ function App() {
                 error={gitState?.error}
                 tick={gitTick}
                 onChange={() => setGitTick((t) => t + 1)}
-                onOpenDiff={(path) => showFile(path, true, () => gitDiff(currentProject.dir, path))}
+                onOpenDiff={(path) => openDiff(currentProject.dir, path)}
                 onOpenCommit={(hash, title) => showFile(title, true, () => gitShow(currentProject.dir, hash), undefined, false)}
               />
             ) : (
@@ -488,11 +502,7 @@ function App() {
                 key={currentProject.dir}
                 project={currentProject}
                 tick={gitTick}
-                onOpen={(path) => {
-                  const { dir } = currentProject;
-                  if (imageType(path)) showFile(path, false, () => readProjectImage(dir, path), dir, false);
-                  else showFile(path, false, () => readProjectFile(dir, path), dir);
-                }}
+                onOpen={(path) => openProjectFile(currentProject.dir, path)}
               />
             ) : (
               <p className="git-note">プロジェクトを開くと、ここにファイルが出ます。</p>
@@ -555,7 +565,12 @@ function App() {
         {explainerOpen && (
           <ExplainerPane
             html={selectedId === undefined ? undefined : explainers[selectedId]}
-            file={fileView}
+            file={
+              // 変更のないファイルから差分へ切り替えても何も出ないので、変更があるときだけ切り替えを出す
+              fileView && !fileView.diff && !changes?.some((c) => c.path === fileView.title)
+                ? { ...fileView, toggle: undefined }
+                : fileView
+            }
             tab={paneTab}
             color={currentProject?.color}
             onTab={setPaneTab}
