@@ -45,6 +45,8 @@ pub async fn git_numstat(dir: String) -> Result<String, String> {
 pub async fn git_diff(dir: String, path: String) -> Result<String, String> {
     match git(&dir, &["diff", "HEAD", "--no-ext-diff", "--no-textconv", "--", &top(&path)]) {
         Ok(diff) if !diff.is_empty() => Ok(diff),
+        // コミットや checkout で変更がなくなった追跡済みのファイルまで、全行を追加として見せない
+        Ok(_) if git(&dir, &["ls-files", "--error-unmatch", "--", &top(&path)]).is_ok() => Ok(String::new()),
         _ => {
             let root = git(&dir, &["rev-parse", "--show-toplevel"])?.trim().to_owned();
             let text = crate::files::read_in_project(&root, &path)?;
