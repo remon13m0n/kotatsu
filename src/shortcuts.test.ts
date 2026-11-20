@@ -30,7 +30,7 @@ test("Cmd+3 は 3 番目のタブ（index 2）を選ぶ", () => {
   assert.deepEqual(shortcutOf(key("3", { metaKey: true })), { type: "selectTab", index: 2 });
 });
 
-test("Cmd+Ctrl+2 は 2 番目のプロジェクト（index 1）を選ぶ", () => {
+test("Cmd+Ctrl+2 は 2 番目のワークスペース（index 1）を選ぶ", () => {
   assert.deepEqual(shortcutOf(key("2", { metaKey: true, ctrlKey: true }, "Digit2")), {
     type: "selectProject",
     index: 1,
@@ -43,7 +43,7 @@ test("Cmd+O / Cmd+N / Cmd+W はそれぞれの操作になる", () => {
   assert.deepEqual(shortcutOf(key("w", { metaKey: true })), { type: "closeTerminal" });
 });
 
-test("Cmd+Ctrl+W / G / E はサイドバーのプロジェクト・Git・ファイルのタブを指す", () => {
+test("Cmd+Ctrl+W / G / E はサイドバーのワークスペース・Git・ファイルのタブを指す", () => {
   const mods = { metaKey: true, ctrlKey: true };
   assert.deepEqual(shortcutOf(key("w", mods, "KeyW")), { type: "sidebarTab", tab: "projects" });
   assert.deepEqual(shortcutOf(key("g", mods, "KeyG")), { type: "sidebarTab", tab: "git" });

@@ -95,9 +95,24 @@ export function Sidebar({
           role="tab"
           className="sidebar-tab"
           aria-selected={tab === "projects"}
-          aria-label="プロジェクト"
-          title="プロジェクト（Cmd+Ctrl+W）"
+          aria-label="ワークスペース"
+          title="ワークスペース（Cmd+Ctrl+W）"
           onClick={() => onTab("projects")}
+        >
+          <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <path d="m12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83Z" />
+            <path d="m22 17.65-9.17 4.16a2 2 0 0 1-1.66 0L2 17.65" />
+            <path d="m22 12.65-9.17 4.16a2 2 0 0 1-1.66 0L2 12.65" />
+          </svg>
+        </button>
+        <button
+          type="button"
+          role="tab"
+          className="sidebar-tab"
+          aria-selected={tab === "files"}
+          aria-label="ファイル"
+          title="ファイル（Cmd+Ctrl+E）"
+          onClick={() => onTab("files")}
         >
           <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
             <path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
@@ -125,20 +140,6 @@ export function Sidebar({
             </span>
           )}
         </button>
-        <button
-          type="button"
-          role="tab"
-          className="sidebar-tab"
-          aria-selected={tab === "files"}
-          aria-label="ファイル"
-          title="ファイル（Cmd+Ctrl+E）"
-          onClick={() => onTab("files")}
-        >
-          <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-            <path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z" />
-            <path d="M14 3v5h5" />
-          </svg>
-        </button>
       </div>
       {tab === "git" ? (
         git
@@ -147,7 +148,7 @@ export function Sidebar({
       ) : (
         <>
           <div className="sidebar-top">
-            <h2 className="sidebar-heading">PROJECTS</h2>
+            <h2 className="sidebar-heading">WORKSPACES</h2>
             <button
               type="button"
               className="persona-toggle"
@@ -178,7 +179,7 @@ export function Sidebar({
                       type="button"
                       className="group-close"
                       aria-label={`${g.name} を閉じる`}
-                      title="プロジェクトを閉じる"
+                      title="ワークスペースを閉じる"
                       onClick={() => onClose(g.dir)}
                     >
                       ×
@@ -225,7 +226,7 @@ export function Sidebar({
             })}
           </ul>
           <button type="button" className="open-project" onClick={onOpen}>
-            + プロジェクトを開く
+            + ワークスペースを開く
           </button>
         </>
       )}

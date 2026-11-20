@@ -358,7 +358,7 @@ function App() {
       return { message: `${warn([session])}${sessionName(session)}を閉じますか？`, close: () => removeSessions([session]) };
     }
     return {
-      message: `${warn(mine)}プロジェクト「${projectName(currentDir)}」を閉じますか？`,
+      message: `${warn(mine)}ワークスペース「${projectName(currentDir)}」を閉じますか？`,
       close: () => removeProject(currentDir),
     };
   }
@@ -417,7 +417,7 @@ function App() {
   }
 
   async function closeProject(dir: string) {
-    if (!(await confirmBusy(sessions.filter((s) => s.dir === dir), `プロジェクト「${projectName(dir)}」`))) return;
+    if (!(await confirmBusy(sessions.filter((s) => s.dir === dir), `ワークスペース「${projectName(dir)}」`))) return;
     removeProject(dir);
   }
 
@@ -535,7 +535,7 @@ function App() {
                 onOpenCommit={(hash, title) => showFile(title, true, () => gitShow(currentProject.dir, hash), currentProject.dir, false)}
               />
             ) : (
-              <p className="git-note">プロジェクトを開くと、ここに git の変更が出ます。</p>
+              <p className="git-note">ワークスペースを開くと、ここに git の変更が出ます。</p>
             )
           }
           files={
@@ -547,7 +547,7 @@ function App() {
                 onOpen={(path) => openProjectFile(currentProject.dir, path)}
               />
             ) : (
-              <p className="git-note">プロジェクトを開くと、ここにファイルが出ます。</p>
+              <p className="git-note">ワークスペースを開くと、ここにファイルが出ます。</p>
             )
           }
         >
@@ -562,7 +562,7 @@ function App() {
         <main className="main">
           <div className="claude-area">
             {projects.length === 0 && (
-              <p className="empty">「+ プロジェクトを開く」（Cmd+O）でフォルダを選ぶと、{CHARACTER} が手伝います。</p>
+              <p className="empty">「+ ワークスペースを開く」（Cmd+O）でフォルダを選ぶと、{CHARACTER} が手伝います。</p>
             )}
             {currentProject && selected === undefined && (
               <p className="empty">

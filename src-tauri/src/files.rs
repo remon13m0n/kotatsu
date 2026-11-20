@@ -86,7 +86,7 @@ fn in_project(dir: &str, path: &str) -> Result<PathBuf, String> {
     let root = Path::new(dir).canonicalize().map_err(|e| e.to_string())?;
     let real = root.join(path).canonicalize().map_err(|e| e.to_string())?;
     if !real.starts_with(&root) {
-        return Err("プロジェクトの外を指しているので表示しません".to_owned());
+        return Err("ワークスペースの外を指しているので表示しません".to_owned());
     }
     Ok(real)
 }
