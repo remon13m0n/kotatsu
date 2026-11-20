@@ -96,7 +96,7 @@ export function Sidebar({
           className="sidebar-tab"
           aria-selected={tab === "projects"}
           aria-label="プロジェクト"
-          title="プロジェクト（Cmd+Ctrl+P）"
+          title="プロジェクト（Cmd+Ctrl+W）"
           onClick={() => onTab("projects")}
         >
           <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">

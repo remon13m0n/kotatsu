@@ -43,9 +43,9 @@ test("Cmd+O / Cmd+N / Cmd+W はそれぞれの操作になる", () => {
   assert.deepEqual(shortcutOf(key("w", { metaKey: true })), { type: "closeTerminal" });
 });
 
-test("Cmd+Ctrl+P / G / E はサイドバーのプロジェクト・Git・ファイルのタブを指す", () => {
+test("Cmd+Ctrl+W / G / E はサイドバーのプロジェクト・Git・ファイルのタブを指す", () => {
   const mods = { metaKey: true, ctrlKey: true };
-  assert.deepEqual(shortcutOf(key("p", mods, "KeyP")), { type: "sidebarTab", tab: "projects" });
+  assert.deepEqual(shortcutOf(key("w", mods, "KeyW")), { type: "sidebarTab", tab: "projects" });
   assert.deepEqual(shortcutOf(key("g", mods, "KeyG")), { type: "sidebarTab", tab: "git" });
   assert.deepEqual(shortcutOf(key("e", mods, "KeyE")), { type: "sidebarTab", tab: "files" });
 });
