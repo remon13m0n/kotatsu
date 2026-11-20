@@ -1,9 +1,11 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { isPartlyStaged, isStaged, parseNumstat, statusLetter, type FileChange } from "../git";
-import { gitCommit, gitLog, gitNumstat, gitStage, zedDiff } from "../ipc";
+import { gitCommit, gitLog, gitNumstat, gitStage } from "../ipc";
 import type { Project } from "../types";
 
 const POLL_MS = 3000;
+// git log --graph --oneline の行は、枝の記号のあとにコミットの ID が来る
+const COMMIT_LINE = /^([*|\\/ _.-]*)([0-9a-f]{7,40}) /;
 
 export type Polled = { dir: string; out?: string; error?: string };
 
@@ -45,9 +47,11 @@ type Props = {
   error?: string;
   tick: number;
   onChange: () => void;
+  onOpenDiff: (path: string) => void;
+  onOpenCommit: (hash: string, title: string) => void;
 };
 
-export function GitPanel({ project, files, error, tick, onChange }: Props) {
+export function GitPanel({ project, files, error, tick, onChange, onOpenDiff, onOpenCommit }: Props) {
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
   const [actionError, setActionError] = useState<string>();
@@ -123,8 +127,8 @@ export function GitPanel({ project, files, error, tick, onChange }: Props) {
               <button
                 type="button"
                 className="git-path"
-                title={`${f.path}（Zed で差分を開く）`}
-                onClick={() => zedDiff(project.dir, f.path).catch((e: unknown) => setActionError(String(e)))}
+                title={`${f.path}（差分を見る）`}
+                onClick={() => onOpenDiff(f.path)}
               >
                 {name} <span className="git-parent">{parent}</span>
               </button>
@@ -154,7 +158,24 @@ export function GitPanel({ project, files, error, tick, onChange }: Props) {
         {actionError && <pre className="git-error">{actionError}</pre>}
       </form>
       <h2 className="sidebar-heading git-graph-heading">GRAPH</h2>
-      <pre className="git-graph">{log?.out ?? log?.error}</pre>
+      <div className="git-graph">
+        {(log?.out ?? log?.error ?? "").split("\n").map((line, i) => {
+          const m = COMMIT_LINE.exec(line);
+          return m ? (
+            <button
+              key={i}
+              type="button"
+              className="git-graph-line"
+              title="このコミットの差分を見る"
+              onClick={() => onOpenCommit(m[2], line.slice(m[1].length))}
+            >
+              {line}
+            </button>
+          ) : (
+            <div key={i}>{line || " "}</div>
+          );
+        })}
+      </div>
     </div>
   );
 }

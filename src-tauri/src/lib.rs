@@ -1,8 +1,8 @@
 mod explainer;
+mod files;
 mod git;
 mod hook_server;
 mod pty;
-mod zed;
 
 use std::sync::Arc;
 
@@ -85,10 +85,11 @@ pub fn run() {
         // 外部の URL は opener で既定のブラウザに渡すので、WebView 内の移動はアプリ自身と srcdoc だけに絞る
         .plugin(
             tauri::plugin::Builder::<tauri::Wry>::new("navigation-guard")
+                // dev でもポートまで見ないと、localhost で動く別のサービスへ移動できてしまう
                 .on_navigation(|_, url| {
                     url.scheme() == "tauri"
                         || url.scheme() == "about"
-                        || (cfg!(dev) && url.host_str() == Some("localhost"))
+                        || (cfg!(dev) && url.host_str() == Some("localhost") && url.port() == Some(1420))
                 })
                 .build(),
         )
@@ -111,9 +112,12 @@ pub fn run() {
             git::git_numstat,
             git::git_stage,
             git::git_commit,
-            zed::existing_paths,
-            zed::open_in_zed,
-            zed::zed_diff,
+            git::git_diff,
+            git::git_files,
+            git::git_show,
+            files::existing_paths,
+            files::read_text,
+            files::read_project_file,
             explainer::set_auto_zukai,
             explainer::zukai_last_reply,
         ])

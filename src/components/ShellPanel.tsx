@@ -1,7 +1,7 @@
 import { useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
 import { ptySpawn } from "../ipc";
 import type { Project, Session } from "../types";
-import { Terminal } from "./Terminal";
+import { Terminal, type OpenFile } from "./Terminal";
 
 const MIN_HEIGHT = 80;
 // claude 側が潰れて読めなくならないよう、上にこれだけは残す
@@ -23,6 +23,7 @@ type Props = {
   onToggle: () => void;
   onTitle: (key: number, title: string) => void;
   onFocus: () => void;
+  onOpenFile: OpenFile;
 };
 
 export function ShellPanel({
@@ -37,6 +38,7 @@ export function ShellPanel({
   onToggle,
   onTitle,
   onFocus,
+  onOpenFile,
 }: Props) {
   const mine = shells.filter((s) => s.dir === project?.dir);
   const current = project ? activeShell[project.dir] : undefined;
@@ -127,6 +129,7 @@ export function ShellPanel({
             active={open && s.key === activeShell[s.dir] && s.dir === project?.dir}
             focused={focused && s.key === current}
             copyOnSelect
+            onOpenFile={onOpenFile}
           />
         ))}
       </div>

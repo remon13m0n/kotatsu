@@ -1,0 +1,148 @@
+use std::io::Read;
+use std::path::{Component, Path, PathBuf};
+
+// "src/a.ts:12:3" のような行・列付きの指定を、ファイルの部分と行・列の部分に分ける
+pub fn split_position(spec: &str) -> (&str, &str) {
+    let mut end = spec.len();
+    for _ in 0..2 {
+        match spec[..end].rfind(':') {
+            Some(i) if !spec[i + 1..end].is_empty() && spec[i + 1..end].bytes().all(|b| b.is_ascii_digit()) => end = i,
+            _ => break,
+        }
+    }
+    (&spec[..end], &spec[end..])
+}
+
+// ターミナルに出た文字列は、シェルと同じく ~/ をホームとして読む
+pub fn resolve(dir: &str, path: &str) -> PathBuf {
+    if let Some(rest) = path.strip_prefix("~/") {
+        return Path::new(&std::env::var("HOME").unwrap_or_default()).join(rest);
+    }
+    Path::new(dir).join(path)
+}
+
+// canonicalize はファイルを辿るので autofs を起こしてしまう。ファイルに触れずに .. だけを畳む
+fn lexical(path: &Path) -> PathBuf {
+    let mut out = PathBuf::new();
+    for c in path.components() {
+        match c {
+            Component::ParentDir => {
+                out.pop();
+            }
+            Component::CurDir => {}
+            c => out.push(c),
+        }
+    }
+    out
+}
+
+// ターミナルの文字列をリンクにするかを、実在するファイルかどうかで決める
+#[tauri::command]
+pub async fn existing_paths(dir: String, specs: Vec<String>) -> Vec<bool> {
+    specs
+        .iter()
+        // /net/ 以下は macOS の autofs が名前のホストへ接続しにいくため、ホバーしただけで外へ通信させない。
+        // リンク自体の有無だけを見て、シンボリックリンクの先の /net へも辿らない
+        .map(|spec| {
+            let path = resolve(&dir, split_position(spec).0);
+            !lexical(&path).starts_with("/net") && path.symlink_metadata().is_ok()
+        })
+        .collect()
+}
+
+// 中身を全部 DOM に並べるので、大きなファイルで画面が固まらないよう上限を設ける
+const MAX_BYTES: u64 = 1024 * 1024;
+
+// /dev/zero は大きさが 0 と出るのに読み終わらず、FIFO は開いただけで止まるので、普通のファイルだけを読む
+fn read_file(path: &Path) -> Result<String, String> {
+    let meta = std::fs::metadata(path).map_err(|e| e.to_string())?;
+    if !meta.is_file() {
+        return Err("普通のファイルではないので表示しません".to_owned());
+    }
+    let mut bytes = Vec::new();
+    // 調べた後に中身が伸びても読みすぎないよう、上限で打ち切る
+    std::fs::File::open(path)
+        .and_then(|f| f.take(MAX_BYTES + 1).read_to_end(&mut bytes))
+        .map_err(|e| e.to_string())?;
+    if bytes.len() as u64 > MAX_BYTES {
+        return Err(format!("{} KB を超えるので表示しません", MAX_BYTES / 1024));
+    }
+    String::from_utf8(bytes).map_err(|_| "テキストではないファイルは表示できません".to_owned())
+}
+
+// ターミナルから開くとき。~/ も行番号付きの指定もそのまま来る
+#[tauri::command]
+pub async fn read_text(dir: String, spec: String) -> Result<String, String> {
+    read_file(&resolve(&dir, split_position(&spec).0))
+}
+
+// ファイルツリーや git から開くとき。名前は文字どおりのパスで、~ という名前のフォルダや a.ts:12 という名前のファイルもある。
+// リポジトリに置かれたシンボリックリンクで外のファイルを見せられないよう、実体がプロジェクトの中にあるものだけ読む
+pub fn read_in_project(dir: &str, path: &str) -> Result<String, String> {
+    let root = Path::new(dir).canonicalize().map_err(|e| e.to_string())?;
+    let real = root.join(path).canonicalize().map_err(|e| e.to_string())?;
+    if !real.starts_with(&root) {
+        return Err("プロジェクトの外を指しているので表示しません".to_owned());
+    }
+    read_file(&real)
+}
+
+#[tauri::command]
+pub async fn read_project_file(dir: String, path: String) -> Result<String, String> {
+    read_in_project(&dir, &path)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{lexical, read_file, read_in_project, split_position};
+    use std::path::Path;
+
+    #[test]
+    fn splits_line_and_column() {
+        assert_eq!(split_position("src/a.ts:12:3"), ("src/a.ts", ":12:3"));
+        assert_eq!(split_position("src/a.ts:12"), ("src/a.ts", ":12"));
+    }
+
+    #[test]
+    fn keeps_spec_without_position() {
+        assert_eq!(split_position("src/a.ts"), ("src/a.ts", ""));
+        assert_eq!(split_position("a:b"), ("a:b", ""));
+    }
+
+    #[test]
+    fn folds_parent_dirs_without_touching_files() {
+        assert!(lexical(Path::new("/Users/x/../../net/host")).starts_with("/net"));
+        assert!(lexical(Path::new("/../net/host")).starts_with("/net"));
+    }
+
+    #[test]
+    fn refuses_device_files_that_never_end() {
+        let result = read_file(Path::new("/dev/zero"));
+
+        assert!(result.is_err());
+    }
+
+    #[test]
+    fn refuses_symlink_pointing_outside_the_project() {
+        let dir = std::env::temp_dir().join(format!("kotatsu-files-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        std::os::unix::fs::symlink("/etc/hosts", dir.join("notes.md")).unwrap();
+
+        let result = read_in_project(&dir.to_string_lossy(), "notes.md");
+
+        std::fs::remove_dir_all(&dir).unwrap();
+        assert!(result.is_err());
+    }
+
+    #[test]
+    fn reads_tilde_named_folder_inside_the_project_literally() {
+        let dir = std::env::temp_dir().join(format!("kotatsu-tilde-{}", std::process::id()));
+        std::fs::create_dir_all(dir.join("~")).unwrap();
+        std::fs::write(dir.join("~").join("a.txt"), "inside").unwrap();
+
+        let result = read_in_project(&dir.to_string_lossy(), "~/a.txt");
+
+        std::fs::remove_dir_all(&dir).unwrap();
+        assert_eq!(result.unwrap(), "inside");
+    }
+}

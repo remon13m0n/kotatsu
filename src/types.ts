@@ -11,6 +11,8 @@ export type CharacterStatus =
 
 export type StatusEvent = { id: PtyId; status: CharacterStatus };
 
+export type FileView = { title: string; diff: boolean; text?: string; error?: string };
+
 export type ExplainerUpdate = { id: PtyId; html: string; done: boolean };
 
 export type Project = { dir: string; name: string; color: number };

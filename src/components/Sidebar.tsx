@@ -11,7 +11,7 @@ export type SessionView = {
   persona: boolean;
 };
 export type GroupView = Project & { sessions: SessionView[] };
-export type SidebarTab = "projects" | "git";
+export type SidebarTab = "projects" | "git" | "files";
 
 type Props = {
   groups: GroupView[];
@@ -27,6 +27,7 @@ type Props = {
   onTab: (tab: SidebarTab) => void;
   changes?: number;
   git: ReactNode;
+  files: ReactNode;
   children?: ReactNode;
 };
 
@@ -73,6 +74,7 @@ export function Sidebar({
   onTab,
   changes,
   git,
+  files,
   children,
 }: Props) {
   const now = useNow(groups.some((g) => g.sessions.some((s) => s.status.kind === "thinking")));
@@ -94,7 +96,7 @@ export function Sidebar({
           className="sidebar-tab"
           aria-selected={tab === "projects"}
           aria-label="プロジェクト"
-          title="プロジェクト（Cmd+Ctrl+G で切り替え）"
+          title="プロジェクト（Cmd+Ctrl+P）"
           onClick={() => onTab("projects")}
         >
           <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -107,7 +109,7 @@ export function Sidebar({
           className="sidebar-tab"
           aria-selected={tab === "git"}
           aria-label={changes ? `Git（変更 ${changes} 件）` : "Git"}
-          title="Git（Cmd+Ctrl+G で切り替え）"
+          title="Git（Cmd+Ctrl+G）"
           onClick={() => onTab("git")}
         >
           <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -123,9 +125,25 @@ export function Sidebar({
             </span>
           )}
         </button>
+        <button
+          type="button"
+          role="tab"
+          className="sidebar-tab"
+          aria-selected={tab === "files"}
+          aria-label="ファイル"
+          title="ファイル（Cmd+Ctrl+E）"
+          onClick={() => onTab("files")}
+        >
+          <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z" />
+            <path d="M14 3v5h5" />
+          </svg>
+        </button>
       </div>
       {tab === "git" ? (
         git
+      ) : tab === "files" ? (
+        files
       ) : (
         <>
           <div className="sidebar-top">

@@ -3,7 +3,7 @@ import { Terminal as XTerm, type IBufferLine } from "@xterm/xterm";
 import { FitAddon } from "@xterm/addon-fit";
 import "@xterm/xterm/css/xterm.css";
 import { openUrl } from "@tauri-apps/plugin-opener";
-import { existingPaths, openInZed, ptyKill, ptyResize, ptyWrite, type PtySpawner } from "../ipc";
+import { existingPaths, ptyKill, ptyResize, ptyWrite, type PtySpawner } from "../ipc";
 import { findLinks } from "../links";
 import { shortcutOf } from "../shortcuts";
 import type { PtyId } from "../types";
@@ -24,12 +24,14 @@ function cellText(line: IBufferLine): { text: string; cols: number[] } {
 
 // 普通のクリックで開くと、ダブルクリックでの単語選択やコピーのたびに開いてしまうので Cmd+クリックにする
 // ponytail: 相対パスはプロジェクトのフォルダから解決する。シェルで cd した先のパスは開けないので、困ったら OSC 7 で cwd を受け取る
-function openLink(dir: string, target: string, url: boolean) {
-  if (!url) return void openInZed(dir, target);
+function openLink(dir: string, target: string, url: boolean, openFile: OpenFile) {
+  if (!url) return openFile(dir, target);
   // claude は OSC 8 でファイルを file:// のリンクとして出すことがある
-  if (target.startsWith("file://")) return void openInZed(dir, decodeURIComponent(new URL(target).pathname));
+  if (target.startsWith("file://")) return openFile(dir, decodeURIComponent(new URL(target).pathname));
   void openUrl(target);
 }
+
+export type OpenFile = (dir: string, spec: string) => void;
 
 type Props = {
   dir: string;
@@ -41,9 +43,10 @@ type Props = {
   active: boolean;
   focused: boolean;
   copyOnSelect?: boolean;
+  onOpenFile: OpenFile;
 };
 
-export function Terminal({ dir, spawn, onSpawn, onTitle, onFocus, onTouch, active, focused, copyOnSelect }: Props) {
+export function Terminal({ dir, spawn, onSpawn, onTitle, onFocus, onTouch, active, focused, copyOnSelect, onOpenFile }: Props) {
   const ref = useRef<HTMLDivElement>(null);
   const termRef = useRef<XTerm>(null);
 
@@ -51,7 +54,7 @@ export function Terminal({ dir, spawn, onSpawn, onTitle, onFocus, onTouch, activ
   const start = useEffectEvent((cols: number, rows: number, onData: (data: Uint8Array) => void) =>
     spawn(cols, rows, onData),
   );
-  const open = useEffectEvent((target: string, url: boolean) => openLink(dir, target, url));
+  const open = useEffectEvent((target: string, url: boolean) => openLink(dir, target, url, onOpenFile));
   const existing = useEffectEvent((specs: string[]) => existingPaths(dir, specs));
   const spawned = useEffectEvent((id: PtyId) => onSpawn?.(id));
   const titled = useEffectEvent((t: string) => onTitle?.(t));
@@ -68,7 +71,7 @@ export function Terminal({ dir, spawn, onSpawn, onTitle, onFocus, onTouch, activ
       fontFamily: "Menlo, monospace",
       fontSize: 13,
       theme: { background: getComputedStyle(el).getPropertyValue("--bg") },
-      // 既定では確認を出して window.open するが、Tauri の WebView では外部ブラウザも Zed も開けない
+      // 既定では確認を出して window.open するが、Tauri の WebView では外部ブラウザもファイルも開けない
       linkHandler: {
         allowNonHttpProtocols: true,
         activate: (e, uri) => {

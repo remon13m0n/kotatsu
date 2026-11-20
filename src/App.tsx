@@ -1,6 +1,7 @@
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { confirm, open } from "@tauri-apps/plugin-dialog";
-import { ExplainerPane } from "./components/ExplainerPane";
+import { ExplainerPane, type PaneTab } from "./components/ExplainerPane";
+import { FileTree } from "./components/FileTree";
 import { GitPanel, usePoll } from "./components/GitPanel";
 import { Portrait, type PortraitStyle } from "./components/Portrait";
 import { ShellPanel } from "./components/ShellPanel";
@@ -8,9 +9,9 @@ import { Sidebar, type GroupView, type SidebarTab } from "./components/Sidebar";
 import { Terminal } from "./components/Terminal";
 import { CHARACTER, GREETINGS } from "./character";
 import { parseStatus } from "./git";
-import { gitStatus, onExplainerUpdate, onStatus, ptySpawnClaude, setAutoZukai, zukaiLastReply } from "./ipc";
+import { gitDiff, gitShow, gitStatus, onExplainerUpdate, readProjectFile, readText, onStatus, ptySpawnClaude, setAutoZukai, zukaiLastReply } from "./ipc";
 import { shortcutOf, type Shortcut } from "./shortcuts";
-import type { CharacterStatus, ClaudeSession, ExplainerUpdate, Project, PtyId, Session, StatusEvent } from "./types";
+import type { CharacterStatus, ClaudeSession, ExplainerUpdate, FileView, Project, PtyId, Session, StatusEvent } from "./types";
 import "./App.css";
 
 const IDLE: CharacterStatus = { kind: "idle" };
@@ -99,6 +100,9 @@ function App() {
   // ステージやコミットのあと、次のポーリングを待たずに読み直すためのきっかけ
   const [gitTick, setGitTick] = useState(0);
   const [explainerOpen, setExplainerOpen] = useState(false);
+  // 右ペインのファイルのタブに出すファイルや差分。ペインを閉じても覚えておく
+  const [fileView, setFileView] = useState<FileView>();
+  const [paneTab, setPaneTab] = useState<PaneTab>("zukai");
   // 長い返答のたびに Haiku の利用分が増えるので、起動するたびに切った状態から始める
   const [autoZukai, setAutoZukaiState] = useState(false);
   const [explainers, setExplainers] = useState<Record<PtyId, string>>({});
@@ -142,10 +146,28 @@ function App() {
   const handleExplainer = useEffectEvent(({ id, html, done }: ExplainerUpdate) => {
     if (!liveIds.current.has(id)) return;
     setExplainers((prev) => ({ ...prev, [id]: html }));
-    if (!streaming.current.has(id) && id === selectedId) setExplainerOpen(true);
+    // 閉じていたときだけ図解のタブにする。開いてファイルを読んでいる途中なら、勝手に切り替えない
+    if (!streaming.current.has(id) && id === selectedId && !explainerOpen) {
+      setPaneTab("zukai");
+      setExplainerOpen(true);
+    }
     if (done) streaming.current.delete(id);
     else streaming.current.add(id);
   });
+
+  function showFile(title: string, diff: boolean, load: Promise<string>) {
+    const view = { title, diff };
+    setFileView(view);
+    setPaneTab("file");
+    setExplainerOpen(true);
+    // 読み込み中に別のファイルを開いたとき、遅れて届いた前の中身で上書きしない
+    const settle = (patch: Partial<FileView>) => setFileView((v) => (v === view ? { ...view, ...patch } : v));
+    load.then(
+      (text) => settle({ text }),
+      (e: unknown) => settle({ error: String(e) }),
+    );
+  }
+  const openFile = (dir: string, spec: string) => showFile(spec, false, readText(dir, spec));
 
   const handleKey = useEffectEvent((e: KeyboardEvent) => {
     const shortcut = shortcutOf(e);
@@ -191,8 +213,8 @@ function App() {
         if (!target) return;
         return panelFocused ? selectShell(target.key) : selectSession(target.key);
       }
-      case "toggleSidebarTab":
-        return setSidebarTab(sidebarTab === "git" ? "projects" : "git");
+      case "sidebarTab":
+        return setSidebarTab(sidebarTab === shortcut.tab ? "projects" : shortcut.tab);
       case "selectProject": {
         const project = projects[shortcut.index];
         return project ? focusProject(project.dir) : undefined;
@@ -387,9 +409,10 @@ function App() {
             type="button"
             className="topbar-toggle"
             aria-pressed={explainerOpen}
+            title="図解や開いたファイルを出す右側のペイン"
             onClick={() => setExplainerOpen(!explainerOpen)}
           >
-            図解
+            右ペイン
           </button>
         </header>
       )}
@@ -415,9 +438,23 @@ function App() {
                 error={gitState?.error}
                 tick={gitTick}
                 onChange={() => setGitTick((t) => t + 1)}
+                onOpenDiff={(path) => showFile(path, true, gitDiff(currentProject.dir, path))}
+                onOpenCommit={(hash, title) => showFile(title, true, gitShow(currentProject.dir, hash))}
               />
             ) : (
               <p className="git-note">プロジェクトを開くと、ここに git の変更が出ます。</p>
+            )
+          }
+          files={
+            currentProject ? (
+              <FileTree
+                key={currentProject.dir}
+                project={currentProject}
+                tick={gitTick}
+                onOpen={(path) => showFile(path, false, readProjectFile(currentProject.dir, path))}
+              />
+            ) : (
+              <p className="git-note">プロジェクトを開くと、ここにファイルが出ます。</p>
             )
           }
         >
@@ -453,6 +490,7 @@ function App() {
                 onTouch={(id) => setUnread((prev) => ({ ...prev, [id]: false }))}
                 active={s.key === selected}
                 focused={s.key === selected && !panelFocused}
+                onOpenFile={openFile}
               />
             ))}
           </div>
@@ -469,12 +507,22 @@ function App() {
               onToggle={togglePanel}
               onTitle={(key, t) => setTitles((prev) => ({ ...prev, [key]: t }))}
               onFocus={() => setPanelFocused(true)}
+              onOpenFile={openFile}
             />
           )}
         </main>
         {explainerOpen && (
           <ExplainerPane
             html={selectedId === undefined ? undefined : explainers[selectedId]}
+            file={fileView}
+            tab={paneTab}
+            color={currentProject?.color}
+            onTab={setPaneTab}
+            onCloseFile={() => {
+              setFileView(undefined);
+              setPaneTab("zukai");
+            }}
+            // ファイルは覚えたまま閉じ、開き直したら同じタブで続きを読めるようにする
             onClose={() => setExplainerOpen(false)}
           />
         )}

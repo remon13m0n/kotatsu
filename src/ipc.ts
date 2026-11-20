@@ -43,11 +43,14 @@ export const zukaiLastReply = (id: PtyId) => invoke<void>("zukai_last_reply", { 
 
 export const gitStatus = (dir: string) => invoke<string>("git_status", { dir });
 export const gitNumstat = (dir: string) => invoke<string>("git_numstat", { dir });
+export const gitFiles = (dir: string) => invoke<string>("git_files", { dir });
+export const gitShow = (dir: string, rev: string) => invoke<string>("git_show", { dir, rev });
 export const gitLog = (dir: string) => invoke<string>("git_log", { dir });
 export const gitStage = (dir: string, paths: string[], staged: boolean) =>
   invoke<void>("git_stage", { dir, paths, staged });
 export const gitCommit = (dir: string, message: string) => invoke<void>("git_commit", { dir, message });
 
 export const existingPaths = (dir: string, specs: string[]) => invoke<boolean[]>("existing_paths", { dir, specs });
-export const openInZed = (dir: string, spec: string) => invoke<void>("open_in_zed", { dir, spec });
-export const zedDiff = (dir: string, path: string) => invoke<void>("zed_diff", { dir, path });
+export const readText = (dir: string, spec: string) => invoke<string>("read_text", { dir, spec });
+export const readProjectFile = (dir: string, path: string) => invoke<string>("read_project_file", { dir, path });
+export const gitDiff = (dir: string, path: string) => invoke<string>("git_diff", { dir, path });

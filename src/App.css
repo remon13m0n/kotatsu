@@ -107,6 +107,11 @@ body,
   background: var(--bg-panel);
 }
 
+.explainer[data-color="0"] { --group: var(--group-1); }
+.explainer[data-color="1"] { --group: var(--group-2); }
+.explainer[data-color="2"] { --group: var(--group-3); }
+.explainer[data-color="3"] { --group: var(--group-4); }
+
 .explainer-resize {
   position: absolute;
   top: 0;
@@ -121,10 +126,185 @@ body,
 .explainer-resize:hover,
 .explainer-resize:focus-visible {
   outline: none;
-  background: linear-gradient(90deg, transparent 3px, var(--chara) 3px 5px, transparent 5px);
+  background: linear-gradient(90deg, transparent 3px, var(--group) 3px 5px, transparent 5px);
 }
 
-.explainer[data-resizing="true"] .explainer-frame {
+.pane-tabs {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+
+.pane-tab {
+  min-width: 0;
+  padding: 2px 8px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  color: var(--fg-muted);
+  font: inherit;
+  cursor: pointer;
+}
+
+.pane-tab[aria-selected="true"],
+.pane-tab[data-selected="true"] {
+  border-bottom-color: var(--group);
+  color: var(--fg);
+}
+
+.pane-file-tab {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 360px;
+}
+
+.pane-file-tab button {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.pane-file-tab [role="tab"] {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pane-tab-close {
+  flex: none;
+  color: var(--fg-muted);
+}
+
+.code,
+.diff {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  background: var(--bg);
+  font: 12px/1.5 Menlo, monospace;
+}
+
+.code {
+  display: flex;
+  align-items: flex-start;
+}
+
+.code pre {
+  margin: 0;
+  padding: 8px 12px;
+  font: inherit;
+}
+
+.code-gutter {
+  position: sticky;
+  left: 0;
+  flex: none;
+  text-align: right;
+  color: var(--fg-muted);
+  background: var(--bg);
+  user-select: none;
+}
+
+.code-body {
+  flex: 1;
+  padding-left: 0;
+}
+
+.diff {
+  padding-bottom: 8px;
+}
+
+.diff-file {
+  position: sticky;
+  top: 0;
+  margin: 0;
+  padding: 6px 12px;
+  border-bottom: 1px solid var(--line);
+  background: var(--bg-bar);
+  font: inherit;
+  font-weight: bold;
+}
+
+.diff-hunk {
+  padding: 4px 12px;
+  color: var(--fg-muted);
+  background: var(--bg-panel);
+  white-space: pre;
+}
+
+.diff-line {
+  display: flex;
+  width: max-content;
+  min-width: 100%;
+  white-space: pre;
+}
+
+.diff-no {
+  flex: none;
+  width: var(--no-width);
+  padding-right: 4px;
+  text-align: right;
+  color: var(--fg-muted);
+  user-select: none;
+}
+
+.diff-sign {
+  flex: none;
+  width: 2ch;
+  text-align: center;
+  user-select: none;
+}
+
+.diff-line[data-kind="add"] { background: color-mix(in srgb, var(--ok) 12%, transparent); }
+.diff-line[data-kind="del"] { background: color-mix(in srgb, var(--error) 12%, transparent); }
+.diff-line[data-kind="add"] .diff-sign { color: var(--ok); }
+.diff-line[data-kind="del"] .diff-sign { color: var(--error); }
+.diff-line mark { color: inherit; border-radius: 2px; }
+.diff-line[data-kind="add"] mark { background: color-mix(in srgb, var(--ok) 40%, transparent); }
+.diff-line[data-kind="del"] mark { background: color-mix(in srgb, var(--error) 40%, transparent); }
+
+/* highlight.js のクラスに、Zed の Remo Cool Theme の syntax の色を当てる */
+.hljs-keyword, .hljs-selector-tag, .hljs-variable.language_ { color: #FF7733; }
+.hljs-string { color: #A9D94B; }
+.hljs-regexp { color: #95E6CB; }
+.hljs-char.escape_ { color: #8C8B88; }
+.hljs-comment, .hljs-quote { color: #5C67738C; }
+.hljs-doctag { color: #5C6773; }
+.hljs-number, .hljs-literal { color: #D2A6FF; }
+.hljs-title.function_, .hljs-title { color: #FFB454; }
+.hljs-type, .hljs-built_in, .hljs-title.class_ { color: #59B4C2; }
+.hljs-attr, .hljs-attribute, .hljs-property { color: #5AC1FE; }
+.hljs-operator, .hljs-symbol, .hljs-code { color: #FE8F40; }
+.hljs-punctuation, .hljs-bullet { color: #A6A5A0; }
+.hljs-tag, .hljs-name { color: #E6E1CF; }
+.hljs-meta { color: #BFBDB6; }
+.hljs-section { color: #FE8F40; font-weight: bold; }
+.hljs-link { color: #AAD84C; }
+.hljs-emphasis { color: #5AC1FE; font-style: italic; }
+.hljs-strong { color: #5AC1FE; font-weight: bold; }
+.hljs-addition { color: var(--ok); }
+.hljs-deletion { color: var(--error); }
+
+.markdown {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  background: var(--bg);
+}
+
+.markdown-frame {
+  display: block;
+  width: 100%;
+  border: none;
+}
+
+.explainer[data-resizing="true"] .explainer-frame,
+.explainer[data-resizing="true"] .markdown-frame {
   pointer-events: none;
 }
 
@@ -135,6 +315,23 @@ body,
   padding: 4px 8px 4px 12px;
   border-bottom: 1px solid var(--line);
   color: var(--fg-muted);
+}
+
+.explainer-mode {
+  margin-left: auto;
+  padding: 2px 8px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: transparent;
+  color: var(--fg-muted);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.explainer-mode[aria-pressed="true"] {
+  color: var(--fg);
+  border-color: var(--line-strong);
 }
 
 .explainer-close {
@@ -215,8 +412,16 @@ body,
 
 .git {
   display: flex;
+  flex: 1;
   flex-direction: column;
   min-height: 0;
+  /* 変更が多いと立ち絵の裏まで伸びて graph が隠れるので、立ち絵を残したままこの中だけスクロールする */
+  overflow-y: auto;
+}
+
+/* overflow を持つ子（graph など）は flex の中で高さ 0 まで縮められてしまうので、縮めずにこの中のスクロールに任せる */
+.git > * {
+  flex-shrink: 0;
 }
 
 .git-note {
@@ -238,6 +443,9 @@ body,
   list-style: none;
   margin: 0;
   padding: 0;
+  /* 変更が多くてもコミット欄と graph が遠くならないよう、一覧はこの高さで止めて中でスクロールする */
+  max-height: 40vh;
+  overflow-y: auto;
 }
 
 .git-file {
@@ -286,6 +494,41 @@ body,
 
 .git-path:hover {
   text-decoration: underline;
+}
+
+.tree,
+.tree ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.tree {
+  overflow: auto;
+}
+
+.tree-item {
+  display: flex;
+  width: 100%;
+  min-height: 24px;
+  align-items: center;
+  border: 0;
+  background: transparent;
+  color: var(--fg);
+  font: inherit;
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.tree-item:hover {
+  background: var(--bg-raised);
+}
+
+.tree-arrow {
+  width: 14px;
+  flex: none;
+  color: var(--fg-muted);
 }
 
 .git-added,
@@ -345,7 +588,25 @@ body,
   border-top: 1px solid var(--line);
 }
 
+.git-graph-line {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  white-space: pre;
+  cursor: pointer;
+}
+
+.git-graph-line:hover {
+  color: var(--fg);
+}
+
 .git-graph {
+  white-space: pre;
   margin: 0;
   padding: 0 8px 8px;
   overflow-x: auto;

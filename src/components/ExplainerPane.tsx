@@ -1,16 +1,31 @@
-import { useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
+import { useMemo, useRef, useState, type KeyboardEvent, type PointerEvent, type SyntheticEvent } from "react";
+import { openUrl } from "@tauri-apps/plugin-opener";
+import { renderMarkdown } from "../markdown";
+import { CodeView } from "./CodeView";
+import { DiffView } from "./DiffView";
+import type { FileView } from "../types";
+
+export type PaneTab = "zukai" | "file";
 
 type Props = {
   html?: string;
+  file?: FileView;
+  tab: PaneTab;
+  color?: number;
+  onTab: (tab: PaneTab) => void;
+  onCloseFile: () => void;
   onClose: () => void;
 };
 
-export function ExplainerPane({ html, onClose }: Props) {
+export function ExplainerPane({ html, file, tab, color, onTab, onCloseFile, onClose }: Props) {
   // 触るまでは CSS の flex で claude 側と黄金比に分け、ウィンドウの大きさに追従させる
   const [width, setWidth] = useState<number>();
   const drag = useRef<{ x: number; width: number }>(null);
   // iframe の上をカーソルが通ると pointermove が iframe 側に取られて止まるため、ドラッグ中は iframe に触らせない
   const [resizing, setResizing] = useState(false);
+  const [preview, setPreview] = useState(true);
+  const shown = tab === "file" ? file : undefined;
+  const markdown = shown !== undefined && isMarkdown(shown);
 
   // pointer capture を取らないと、ドラッグ中にカーソルが xterm に入ったとき文字選択が始まってしまう。
   // 終わりを pointerup で見ると、Cmd+Tab などで capture が外れたときにドラッグ中のまま残り、iframe に触れなくなる
@@ -46,6 +61,7 @@ export function ExplainerPane({ html, onClose }: Props) {
   return (
     <aside
       className="explainer"
+      data-color={color}
       aria-label="図解"
       style={width === undefined ? undefined : { width, flex: "none" }}
       data-resizing={resizing}
@@ -63,17 +79,95 @@ export function ExplainerPane({ html, onClose }: Props) {
         onKeyDown={resizeByKey}
       />
       <header className="explainer-bar">
-        <span>図解</span>
-        <button type="button" className="explainer-close" aria-label="図解を閉じる" onClick={onClose}>
+        <div role="tablist" aria-label="右ペインの表示" className="pane-tabs">
+          <button
+            type="button"
+            role="tab"
+            className="pane-tab"
+            aria-selected={tab === "zukai"}
+            onClick={() => onTab("zukai")}
+          >
+            図解
+          </button>
+          {file && (
+            <span className="pane-tab pane-file-tab" data-selected={tab === "file"}>
+              <button type="button" role="tab" aria-selected={tab === "file"} title={file.title} onClick={() => onTab("file")}>
+                {file.title}
+              </button>
+              <button type="button" className="pane-tab-close" aria-label={`${file.title} を閉じる`} onClick={onCloseFile}>
+                ×
+              </button>
+            </span>
+          )}
+        </div>
+        {markdown && (
+          <button type="button" className="explainer-mode" aria-pressed={preview} onClick={() => setPreview(!preview)}>
+            プレビュー
+          </button>
+        )}
+        <button type="button" className="explainer-close" aria-label="右ペインを閉じる" onClick={onClose}>
           ×
         </button>
       </header>
-      {html === undefined ? (
+      {shown ? (
+        <FileBody file={shown} preview={markdown && preview} />
+      ) : html === undefined ? (
         <p className="explainer-empty">この claude の図解はまだありません。/zukai で作れます。</p>
       ) : (
         // 図解は claude が書いた HTML なので、スクリプトも親画面への手出しも許さない
         <iframe className="explainer-frame" title="図解" sandbox="" srcDoc={html} />
       )}
     </aside>
+  );
+}
+
+function isMarkdown(file: FileView): boolean {
+  // Cmd+クリックで開いたときは "a.md:12" のように行番号が付いてくる
+  return !file.diff && /\.(md|markdown)(:\d+)*$/i.test(file.title);
+}
+
+function FileBody({ file, preview }: { file: FileView; preview: boolean }) {
+  if (file.error !== undefined) return <pre className="git-error">{file.error}</pre>;
+  if (file.text === undefined) return <p className="explainer-empty">読み込み中…</p>;
+  if (file.text === "" && !file.diff) return <p className="explainer-empty">空のファイルです。</p>;
+  if (preview) return <MarkdownPreview text={file.text} />;
+  if (file.diff) return <DiffView text={file.text} />;
+  return <CodeView text={file.text} path={file.title} />;
+}
+
+function MarkdownPreview({ text }: { text: string }) {
+  const html = useMemo(() => renderMarkdown(text), [text]);
+  const [height, setHeight] = useState<number>();
+  const observer = useRef<ResizeObserver>(null);
+
+  // WebKit では sandbox の iframe の中がスクロールできなかったので、iframe を中身の高さまで伸ばして外側の要素でスクロールする。
+  // 高さを外から読むために allow-same-origin を付ける。allow-scripts は付けないので、中のスクリプトやフォーム送信は動かない
+  function fit(e: SyntheticEvent<HTMLIFrameElement>) {
+    const doc = e.currentTarget.contentDocument;
+    if (!doc) return;
+    observer.current?.disconnect();
+    // ペインの幅を変えたときや画像が読み込まれたときにも、中身の高さが変わる
+    observer.current = new ResizeObserver(() => setHeight(doc.documentElement.scrollHeight));
+    observer.current.observe(doc.documentElement);
+    // 相対リンクを踏むと iframe がアプリ自身のページへ移動してしまう。外部の URL だけブラウザに渡す
+    doc.addEventListener("click", (ev) => {
+      const a = ev.target instanceof Element ? ev.target.closest("a") : null;
+      if (!a) return;
+      ev.preventDefault();
+      if (/^https?:/.test(a.href)) void openUrl(a.href);
+    });
+  }
+
+  return (
+    <div className="markdown">
+      <iframe
+        className="markdown-frame"
+        title="Markdown のプレビュー"
+        sandbox="allow-same-origin"
+        srcDoc={html}
+        style={{ height }}
+        onLoad={fit}
+      />
+    </div>
   );
 }
