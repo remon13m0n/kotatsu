@@ -250,13 +250,12 @@ function App() {
       case "newTerminal":
         if (!currentDir) return;
         return panelFocused ? addShell(currentDir) : addSession(currentDir);
-      case "closeTerminal":
-        if (panelFocused) {
-          const key = currentDir === undefined ? undefined : activeShell[currentDir];
-          return key === undefined ? undefined : closeShell(key);
-        }
-        if (selected !== undefined) return closeSession(selected);
-        return currentDir === undefined ? undefined : closeProject(currentDir);
+      case "closeTerminal": {
+        // Cmd+Ctrl+W（プロジェクトのタブ）で Ctrl を押し損ねても消えないよう、キーで閉じるときは作業中でなくても確かめる
+        const target = closeTarget();
+        if (!target) return;
+        return void confirm(target.message, { title: "閉じる", kind: "warning" }).then((ok) => ok && target.close());
+      }
       case "selectTab": {
         if (!currentDir) return;
         const list = (panelFocused ? shells : sessions).filter((s) => s.dir === currentDir);
@@ -322,14 +321,39 @@ function App() {
     setActiveShell((prev) => ({ ...prev, [dir]: key }));
   }
 
-  // 作業中の claude を閉じると作業が止まるので、そのときだけ確認する
-  async function confirmBusy(targets: Session[], what: string): Promise<boolean> {
-    const busy = targets.some((s) => {
+  const projectName = (dir: string) => projects.find((p) => p.dir === dir)?.name ?? dir;
+  const sessionName = (s: Session) => `${projectName(s.dir)} の claude「${sessionLabel(s, titles[s.key])}」`;
+
+  function isBusy(targets: Session[]): boolean {
+    return targets.some((s) => {
       const id = claudeIds[s.key];
       const status = id === undefined ? undefined : statuses[id];
       return status !== undefined && BUSY.has(status.kind);
     });
-    if (!busy) return true;
+  }
+
+  function closeTarget(): { message: string; close: () => void } | undefined {
+    if (currentDir === undefined) return;
+    const warn = (targets: Session[]) => (isBusy(targets) ? "作業中の claude があり、閉じると作業が止まります。" : "");
+    if (panelFocused) {
+      const shell = shells.find((s) => s.key === activeShell[currentDir]);
+      if (!shell) return;
+      const name = titles[shell.key] || `zsh ${shell.n}`;
+      return { message: `${projectName(currentDir)} のターミナル「${name}」を閉じますか？`, close: () => closeShell(shell.key) };
+    }
+    const session = sessions.find((s) => s.key === selected);
+    if (session) {
+      return { message: `${warn([session])}${sessionName(session)}を閉じますか？`, close: () => removeSessions([session]) };
+    }
+    return {
+      message: `${warn(mine)}プロジェクト「${projectName(currentDir)}」を閉じますか？`,
+      close: () => removeProject(currentDir),
+    };
+  }
+
+  // 作業中の claude を閉じると作業が止まるので、そのときだけ確認する
+  async function confirmBusy(targets: Session[], what: string): Promise<boolean> {
+    if (!isBusy(targets)) return true;
     return confirm(`作業中の claude があります。閉じると作業が止まります。${what}を閉じますか？`, {
       title: `${what}を閉じる`,
       kind: "warning",
@@ -361,7 +385,7 @@ function App() {
 
   async function closeSession(key: number) {
     const session = sessions.find((s) => s.key === key);
-    if (!session || !(await confirmBusy([session], "claude "))) return;
+    if (!session || !(await confirmBusy([session], sessionName(session)))) return;
     removeSessions([session]);
   }
 
@@ -370,7 +394,8 @@ function App() {
     if (!shell) return;
     const rest = shells.filter((s) => s.key !== key);
     const next = rest.find((s) => s.dir === shell.dir);
-    setShells(rest);
+    // 確認を待つ間に開いたシェルを消さないよう、最新の一覧から外す
+    setShells((prev) => prev.filter((s) => s.key !== key));
     setTitles((prev) => without(prev, [key]));
     setActiveShell((prev) => {
       const { [shell.dir]: _, ...others } = prev;
@@ -380,7 +405,11 @@ function App() {
   }
 
   async function closeProject(dir: string) {
-    if (!(await confirmBusy(sessions.filter((s) => s.dir === dir), "プロジェクト"))) return;
+    if (!(await confirmBusy(sessions.filter((s) => s.dir === dir), `プロジェクト「${projectName(dir)}」`))) return;
+    removeProject(dir);
+  }
+
+  function removeProject(dir: string) {
     setProjects((prev) => prev.filter((p) => p.dir !== dir));
     removeSessions(sessions.filter((s) => s.dir === dir));
     setTitles((prev) => without(prev, shells.filter((s) => s.dir === dir).map((s) => s.key)));
