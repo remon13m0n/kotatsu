@@ -12,7 +12,15 @@ export type CharacterStatus =
 export type StatusEvent = { id: PtyId; status: CharacterStatus };
 
 // dir は Markdown の画像の相対パスを解決する起点。画像のときは text に data: URL が入る
-export type FileView = { title: string; diff: boolean; dir?: string; text?: string; error?: string };
+export type FileView = {
+  title: string;
+  diff: boolean;
+  dir?: string;
+  text?: string;
+  error?: string;
+  // 開いている間に読み直す方法。中身が変わらないものは持たない
+  reload?: () => Promise<string>;
+};
 
 export type ExplainerUpdate = { id: PtyId; html: string; done: boolean };
 

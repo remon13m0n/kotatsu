@@ -2,7 +2,7 @@ import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { confirm, open } from "@tauri-apps/plugin-dialog";
 import { ExplainerPane, type PaneTab } from "./components/ExplainerPane";
 import { FileTree } from "./components/FileTree";
-import { GitPanel, usePoll } from "./components/GitPanel";
+import { GitPanel, POLL_MS, usePoll } from "./components/GitPanel";
 import { Portrait, type PortraitStyle } from "./components/Portrait";
 import { ShellPanel } from "./components/ShellPanel";
 import { Sidebar, type GroupView, type SidebarTab } from "./components/Sidebar";
@@ -156,20 +156,55 @@ function App() {
     else streaming.current.add(id);
   });
 
-  function showFile(title: string, diff: boolean, load: Promise<string>, dir?: string) {
-    const view = { title, diff, dir };
+  // live は中身が変わりうるものだけ。コミットは変わらず、画像は読み直すと重いので一度読むだけにする
+  function showFile(title: string, diff: boolean, load: () => Promise<string>, dir?: string, live = true) {
+    const view: FileView = { title, diff, dir, reload: live ? load : undefined };
     setFileView(view);
     setPaneTab("file");
     setExplainerOpen(true);
     // 読み込み中に別のファイルを開いたとき、遅れて届いた前の中身で上書きしない
     const settle = (patch: Partial<FileView>) => setFileView((v) => (v === view ? { ...view, ...patch } : v));
-    load.then(
+    load().then(
       (text) => settle({ text }),
       (e: unknown) => settle({ error: String(e) }),
     );
   }
   const openFile = (dir: string, spec: string) =>
-    showFile(spec, false, imageType(spec) ? readProjectImage(dir, spec) : readText(dir, spec), dir);
+    imageType(spec)
+      ? showFile(spec, false, () => readProjectImage(dir, spec), dir, false)
+      : showFile(spec, false, () => readText(dir, spec), dir);
+
+  // claude が書き換えたファイルや diff を開き直さずに追えるよう、右ペインで見ている間だけ読み直す
+  const reload = explainerOpen && paneTab === "file" ? fileView?.reload : undefined;
+  useEffect(() => {
+    if (!reload) return;
+    let live = true;
+    let timer: ReturnType<typeof setTimeout>;
+    // 中身が同じなら state を変えず、diff の解析や Markdown の描き直しを起こさない
+    const update = (patch: Partial<FileView>) =>
+      setFileView((v) =>
+        v?.reload === reload && (v.text !== patch.text || v.error !== patch.error) ? { ...v, ...patch } : v,
+      );
+    // setInterval だと遅い読み込みが重なり、古い結果が新しい結果を上書きするので、読み終えてから次を予約する
+    const run = () =>
+      reload()
+        .then(
+          (text) => live && update({ text, error: undefined }),
+          // 書き換えの途中で一瞬読めないことがあり、そのたびにエラー表示へ切り替わるとスクロール位置が先頭に戻る。
+          // 一度読めていれば前の中身を出したままにする
+          (e: unknown) =>
+            live && setFileView((v) => (v?.reload === reload && v.text === undefined ? { ...v, error: String(e) } : v)),
+        )
+        .finally(() => {
+          if (live) timer = setTimeout(run, POLL_MS);
+        });
+    // タブに戻った直後やコミットの直後に、古い中身を出したままにしない
+    run();
+    return () => {
+      live = false;
+      clearTimeout(timer);
+    };
+  }, [reload, gitTick]);
 
   const handleKey = useEffectEvent((e: KeyboardEvent) => {
     const shortcut = shortcutOf(e);
@@ -440,8 +475,8 @@ function App() {
                 error={gitState?.error}
                 tick={gitTick}
                 onChange={() => setGitTick((t) => t + 1)}
-                onOpenDiff={(path) => showFile(path, true, gitDiff(currentProject.dir, path))}
-                onOpenCommit={(hash, title) => showFile(title, true, gitShow(currentProject.dir, hash))}
+                onOpenDiff={(path) => showFile(path, true, () => gitDiff(currentProject.dir, path))}
+                onOpenCommit={(hash, title) => showFile(title, true, () => gitShow(currentProject.dir, hash), undefined, false)}
               />
             ) : (
               <p className="git-note">プロジェクトを開くと、ここに git の変更が出ます。</p>
@@ -455,7 +490,8 @@ function App() {
                 tick={gitTick}
                 onOpen={(path) => {
                   const { dir } = currentProject;
-                  showFile(path, false, imageType(path) ? readProjectImage(dir, path) : readProjectFile(dir, path), dir);
+                  if (imageType(path)) showFile(path, false, () => readProjectImage(dir, path), dir, false);
+                  else showFile(path, false, () => readProjectFile(dir, path), dir);
                 }}
               />
             ) : (

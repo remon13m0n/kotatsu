@@ -3,7 +3,7 @@ import { isPartlyStaged, isStaged, parseNumstat, statusLetter, type FileChange }
 import { gitCommit, gitLog, gitNumstat, gitStage } from "../ipc";
 import type { Project } from "../types";
 
-const POLL_MS = 3000;
+export const POLL_MS = 3000;
 // git log --graph --oneline の行は、枝の記号のあとにコミットの ID が来る
 const COMMIT_LINE = /^([*|\\/ _.-]*)([0-9a-f]{7,40}) /;
 
