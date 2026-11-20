@@ -101,8 +101,9 @@ function App() {
   // ステージやコミットのあと、次のポーリングを待たずに読み直すためのきっかけ
   const [gitTick, setGitTick] = useState(0);
   const [explainerOpen, setExplainerOpen] = useState(false);
-  // 右ペインのファイルのタブに出すファイルや差分。ペインを閉じても覚えておく
-  const [fileView, setFileView] = useState<FileView>();
+  // 右ペインのファイルのタブに出すファイルや差分。別のプロジェクトのものを出さないよう、プロジェクトのフォルダごとに覚える。
+  // ペインを閉じても覚えておく
+  const [fileViews, setFileViews] = useState<Record<string, FileView>>({});
   const [paneTab, setPaneTab] = useState<PaneTab>("zukai");
   // 長い返答のたびに Haiku の利用分が増えるので、起動するたびに切った状態から始める
   const [autoZukai, setAutoZukaiState] = useState(false);
@@ -122,6 +123,7 @@ function App() {
     mine[0]
   )?.key;
   const currentProject = projects.find((p) => p.dir === currentDir);
+  const fileView = currentDir === undefined ? undefined : fileViews[currentDir];
   const selectedId = selected === undefined ? undefined : claudeIds[selected];
   const rawStatus = selectedId === undefined ? undefined : statuses[selectedId];
   const selectedStatus = rawStatus && settle(rawStatus, selected === undefined ? undefined : titles[selected]);
@@ -156,21 +158,30 @@ function App() {
     else streaming.current.add(id);
   });
 
+  function setFileView(dir: string, update: (v: FileView | undefined) => FileView | undefined) {
+    setFileViews((prev) => {
+      const next = update(prev[dir]);
+      if (next === prev[dir]) return prev;
+      const { [dir]: _, ...rest } = prev;
+      return next ? { ...rest, [dir]: next } : rest;
+    });
+  }
+
   // live は中身が変わりうるものだけ。コミットは変わらず、画像は読み直すと重いので一度読むだけにする
   function showFile(
     title: string,
     diff: boolean,
     load: () => Promise<string>,
-    dir?: string,
+    dir: string,
     live = true,
     toggle?: () => void,
   ) {
     const view: FileView = { title, diff, dir, reload: live ? load : undefined, toggle };
-    setFileView(view);
+    setFileView(dir, () => view);
     setPaneTab("file");
     setExplainerOpen(true);
     // 読み込み中に別のファイルを開いたとき、遅れて届いた前の中身で上書きしない
-    const settle = (patch: Partial<FileView>) => setFileView((v) => (v === view ? { ...view, ...patch } : v));
+    const settle = (patch: Partial<FileView>) => setFileView(dir, (v) => (v === view ? { ...view, ...patch } : v));
     load().then(
       (text) => settle({ text }),
       (e: unknown) => settle({ error: String(e) }),
@@ -178,7 +189,7 @@ function App() {
   }
   // shortcut: git status のパスはリポジトリのルート基準なので、リポジトリの下のフォルダをプロジェクトとして開くと中身を読み違える。そう使う人が出たらルート基準で読むコマンドを足す
   const openDiff = (dir: string, path: string) =>
-    showFile(path, true, () => gitDiff(dir, path), undefined, true, () => openProjectFile(dir, path));
+    showFile(path, true, () => gitDiff(dir, path), dir, true, () => openProjectFile(dir, path));
   const openProjectFile = (dir: string, path: string) =>
     imageType(path)
       ? showFile(path, false, () => readProjectImage(dir, path), dir, false)
@@ -190,13 +201,14 @@ function App() {
 
   // claude が書き換えたファイルや diff を開き直さずに追えるよう、右ペインで見ている間だけ読み直す
   const reload = explainerOpen && paneTab === "file" ? fileView?.reload : undefined;
+  const reloadDir = fileView?.dir;
   useEffect(() => {
-    if (!reload) return;
+    if (!reload || reloadDir === undefined) return;
     let live = true;
     let timer: ReturnType<typeof setTimeout>;
     // 中身が同じなら state を変えず、diff の解析や Markdown の描き直しを起こさない
     const update = (patch: Partial<FileView>) =>
-      setFileView((v) =>
+      setFileView(reloadDir, (v) =>
         v?.reload === reload && (v.text !== patch.text || v.error !== patch.error) ? { ...v, ...patch } : v,
       );
     // setInterval だと遅い読み込みが重なり、古い結果が新しい結果を上書きするので、読み終えてから次を予約する
@@ -207,7 +219,7 @@ function App() {
           // 書き換えの途中で一瞬読めないことがあり、そのたびにエラー表示へ切り替わるとスクロール位置が先頭に戻る。
           // 一度読めていれば前の中身を出したままにする
           (e: unknown) =>
-            live && setFileView((v) => (v?.reload === reload && v.text === undefined ? { ...v, error: String(e) } : v)),
+            live && setFileView(reloadDir, (v) => (v?.reload === reload && v.text === undefined ? { ...v, error: String(e) } : v)),
         )
         .finally(() => {
           if (live) timer = setTimeout(run, POLL_MS);
@@ -218,7 +230,7 @@ function App() {
       live = false;
       clearTimeout(timer);
     };
-  }, [reload, gitTick]);
+  }, [reload, reloadDir, gitTick]);
 
   const handleKey = useEffectEvent((e: KeyboardEvent) => {
     const shortcut = shortcutOf(e);
@@ -411,6 +423,7 @@ function App() {
 
   function removeProject(dir: string) {
     setProjects((prev) => prev.filter((p) => p.dir !== dir));
+    setFileView(dir, () => undefined);
     removeSessions(sessions.filter((s) => s.dir === dir));
     setTitles((prev) => without(prev, shells.filter((s) => s.dir === dir).map((s) => s.key)));
     setShells((prev) => prev.filter((s) => s.dir !== dir));
@@ -519,7 +532,7 @@ function App() {
                 tick={gitTick}
                 onChange={() => setGitTick((t) => t + 1)}
                 onOpenDiff={(path) => openDiff(currentProject.dir, path)}
-                onOpenCommit={(hash, title) => showFile(title, true, () => gitShow(currentProject.dir, hash), undefined, false)}
+                onOpenCommit={(hash, title) => showFile(title, true, () => gitShow(currentProject.dir, hash), currentProject.dir, false)}
               />
             ) : (
               <p className="git-note">プロジェクトを開くと、ここに git の変更が出ます。</p>
@@ -600,11 +613,11 @@ function App() {
                 ? { ...fileView, toggle: undefined }
                 : fileView
             }
-            tab={paneTab}
+            tab={fileView ? paneTab : "zukai"}
             color={currentProject?.color}
             onTab={setPaneTab}
             onCloseFile={() => {
-              setFileView(undefined);
+              if (currentDir !== undefined) setFileView(currentDir, () => undefined);
               setPaneTab("zukai");
             }}
             // ファイルは覚えたまま閉じ、開き直したら同じタブで続きを読めるようにする
