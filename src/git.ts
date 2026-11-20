@@ -52,6 +52,29 @@ export function parseNumstat(out: string): Map<string, LineCount> {
   return counts;
 }
 
+export type Worktree = { path: string; branch?: string };
+
+// bare は作業ファイルがなく、prunable はフォルダが消えていて開けないので外す
+export function parseWorktrees(out: string): Worktree[] {
+  const list: Worktree[] = [];
+  for (const block of out.split("\0\0")) {
+    const lines = block.split("\0");
+    const path = lines.find((l) => l.startsWith("worktree "))?.slice("worktree ".length);
+    if (!path || lines.some((l) => l === "bare" || l === "prunable" || l.startsWith("prunable "))) continue;
+    const branch = lines.find((l) => l.startsWith("branch refs/heads/"))?.slice("branch refs/heads/".length);
+    list.push({ path, branch });
+  }
+  return list;
+}
+
+// 一覧の先頭は本体だが、worktree 自体や bare 構成の中を開くと開いたフォルダとは限らないので、フォルダを含むものを探す。
+// .claude/worktrees のように worktree が本体の中にあることもあるので、いちばん深いものを選ぶ
+export function worktreeOf(worktrees: Worktree[], dir: string): Worktree | undefined {
+  return worktrees
+    .filter((w) => dir === w.path || dir.startsWith(`${w.path}/`))
+    .reduce<Worktree | undefined>((a, w) => (a && a.path.length >= w.path.length ? a : w), undefined);
+}
+
 export const isStaged = (f: FileChange) => f.index !== " " && f.index !== "?";
 
 // 一部の変更だけステージされている状態。チェックボックスを中間表示にする

@@ -88,6 +88,11 @@ pub async fn git_log(dir: String) -> Result<String, String> {
 }
 
 #[tauri::command]
+pub async fn git_worktrees(dir: String) -> Result<String, String> {
+    git(&dir, &["worktree", "list", "--porcelain", "-z"])
+}
+
+#[tauri::command]
 pub async fn git_stage(dir: String, paths: Vec<String>, staged: bool) -> Result<(), String> {
     let mut args: Vec<String> = if staged {
         vec!["add".into(), "--".into()]

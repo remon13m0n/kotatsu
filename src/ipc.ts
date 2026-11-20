@@ -47,6 +47,7 @@ export const gitNumstat = (dir: string) => invoke<string>("git_numstat", { dir }
 export const gitFiles = (dir: string) => invoke<string>("git_files", { dir });
 export const gitShow = (dir: string, rev: string) => invoke<string>("git_show", { dir, rev });
 export const gitLog = (dir: string) => invoke<string>("git_log", { dir });
+export const gitWorktrees = (dir: string) => invoke<string>("git_worktrees", { dir });
 export const gitStage = (dir: string, paths: string[], staged: boolean) =>
   invoke<void>("git_stage", { dir, paths, staged });
 export const gitCommit = (dir: string, message: string) => invoke<void>("git_commit", { dir, message });

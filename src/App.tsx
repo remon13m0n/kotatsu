@@ -8,9 +8,9 @@ import { ShellPanel } from "./components/ShellPanel";
 import { Sidebar, type GroupView, type SidebarTab } from "./components/Sidebar";
 import { Terminal } from "./components/Terminal";
 import { CHARACTER, GREETINGS } from "./character";
-import { parseStatus } from "./git";
+import { parseStatus, parseWorktrees, worktreeOf, type Worktree } from "./git";
 import { imageType } from "./files";
-import { gitDiff, gitShow, gitStatus, onExplainerUpdate, readProjectFile, readProjectImage, readText, onStatus, ptySpawnClaude, setAutoZukai, zukaiLastReply } from "./ipc";
+import { gitDiff, gitShow, gitStatus, gitWorktrees, onExplainerUpdate, readProjectFile, readProjectImage, readText, onStatus, ptySpawnClaude, setAutoZukai, zukaiLastReply } from "./ipc";
 import { shortcutOf, type Shortcut } from "./shortcuts";
 import type { CharacterStatus, ClaudeSession, ExplainerUpdate, FileView, Project, PtyId, Session, StatusEvent } from "./types";
 import "./App.css";
@@ -104,6 +104,8 @@ function App() {
   // 右ペインのファイルのタブに出すファイルや差分。別のプロジェクトのものを出さないよう、プロジェクトのフォルダごとに覚える。
   // ペインを閉じても覚えておく
   const [fileViews, setFileViews] = useState<Record<string, FileView>>({});
+  // worktree はファイルと Git タブだけで切り替える。claude やシェルは起動したフォルダから動かせないので、セッションごと切り替えると表示と作業場所がずれる
+  const [viewDirs, setViewDirs] = useState<Record<string, string>>({});
   const [paneTab, setPaneTab] = useState<PaneTab>("zukai");
   // 長い返答のたびに Haiku の利用分が増えるので、起動するたびに切った状態から始める
   const [autoZukai, setAutoZukaiState] = useState(false);
@@ -123,11 +125,24 @@ function App() {
     mine[0]
   )?.key;
   const currentProject = projects.find((p) => p.dir === currentDir);
-  const fileView = currentDir === undefined ? undefined : fileViews[currentDir];
+  const worktreeState = usePoll(currentDir, gitWorktrees, gitTick);
+  const worktrees = worktreeState?.out === undefined ? undefined : parseWorktrees(worktreeState.out);
+  const chosenView = currentDir === undefined ? undefined : viewDirs[currentDir];
+  const home = currentDir === undefined || worktrees === undefined ? undefined : worktreeOf(worktrees, currentDir);
+  // 一覧の読み込み前は選択を保ち、選んでいた worktree が消えたら開いたフォルダに戻す
+  const viewDir =
+    chosenView !== undefined && (worktrees === undefined || worktrees.some((w) => w.path === chosenView && w !== home))
+      ? chosenView
+      : currentDir;
+  const viewProject =
+    currentProject && viewDir !== undefined && viewDir !== currentDir
+      ? { ...currentProject, dir: viewDir, name: viewDir.slice(viewDir.lastIndexOf("/") + 1) }
+      : currentProject;
+  const fileView = viewDir === undefined ? undefined : fileViews[viewDir];
   const selectedId = selected === undefined ? undefined : claudeIds[selected];
   const rawStatus = selectedId === undefined ? undefined : statuses[selectedId];
   const selectedStatus = rawStatus && settle(rawStatus, selected === undefined ? undefined : titles[selected]);
-  const gitState = usePoll(currentDir, gitStatus, gitTick);
+  const gitState = usePoll(viewDir, gitStatus, gitTick);
   const repo = gitState?.out === undefined ? undefined : parseStatus(gitState.out);
   const changes = repo?.files;
 
@@ -194,10 +209,12 @@ function App() {
     imageType(path)
       ? showFile(path, false, () => readProjectImage(dir, path), dir, false)
       : showFile(path, false, () => readProjectFile(dir, path), dir, true, () => openDiff(dir, path));
-  const openFile = (dir: string, spec: string) =>
-    imageType(spec)
-      ? showFile(spec, false, () => readProjectImage(dir, spec), dir, false)
-      : showFile(spec, false, () => readText(dir, spec), dir);
+  const openFile = (dir: string, spec: string) => {
+    // claude やシェルのリンクは本体のフォルダ基準なので、worktree を見ていたら本体に戻さないと開いても表示されない
+    setViewDirs(({ [dir]: _, ...rest }) => rest);
+    if (imageType(spec)) showFile(spec, false, () => readProjectImage(dir, spec), dir, false);
+    else showFile(spec, false, () => readText(dir, spec), dir);
+  };
 
   // claude が書き換えたファイルや diff を開き直さずに追えるよう、右ペインで見ている間だけ読み直す
   const reload = explainerOpen && paneTab === "file" ? fileView?.reload : undefined;
@@ -428,6 +445,7 @@ function App() {
     setTitles((prev) => without(prev, shells.filter((s) => s.dir === dir).map((s) => s.key)));
     setShells((prev) => prev.filter((s) => s.dir !== dir));
     setActiveShell(({ [dir]: _, ...others }) => others);
+    setViewDirs(({ [dir]: _, ...others }) => others);
   }
 
   function selectShell(key: number) {
@@ -482,6 +500,40 @@ function App() {
 
   const greeting = projects.length === 0 ? GREETINGS.first : GREETINGS.idle;
 
+  // 開いたフォルダがどの worktree か分からないと、どれを選んでも表示がずれるので出さない
+  // 同じブランチは 2 つの worktree に出せないので、名前が重なりうる detached だけフォルダ名を添える
+  const worktreeLabel = (w: Worktree) => w.branch ?? `(detached) · ${w.path.slice(w.path.lastIndexOf("/") + 1)}`;
+  const viewing = viewDir === currentDir ? home : worktrees?.find((w) => w.path === viewDir);
+  const picker = currentProject && home && viewing && worktrees && worktrees.length > 1 && (
+    // select は幅が中身の最長に揃い、外に置いた印を押しても開かないので、見た目は自前で描き、透明な select を全体に重ねる
+    <label className="worktree-picker" title={viewDir}>
+      <svg aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+        <circle cx="6" cy="6" r="2.5" />
+        <circle cx="6" cy="18" r="2.5" />
+        <circle cx="18" cy="8" r="2.5" />
+        <path d="M6 8.5v7" />
+        <path d="M18 10.5c0 4-6 3-11 6" />
+      </svg>
+      <span className="worktree-name">{worktreeLabel(viewing)}</span>
+      <span aria-hidden="true">▾</span>
+      <select
+        aria-label="表示する worktree"
+        value={viewDir}
+        onChange={(e) => {
+          const dir = e.target.value;
+          setViewDirs(({ [currentProject.dir]: _, ...rest }) => (dir === currentProject.dir ? rest : { ...rest, [currentProject.dir]: dir }));
+        }}
+      >
+        {worktrees.map((w) => (
+          // 開いたフォルダの worktree は、git が返すルートではなく開いたフォルダのまま見せる
+          <option key={w.path} value={w === home ? currentProject.dir : w.path}>
+            {worktreeLabel(w)}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+
   return (
     <div className="app">
       {currentProject && (
@@ -524,28 +576,35 @@ function App() {
           onTab={setSidebarTab}
           changes={changes?.length}
           git={
-            currentProject ? (
-              <GitPanel
-                project={currentProject}
-                files={changes}
-                error={gitState?.error}
-                tick={gitTick}
-                onChange={() => setGitTick((t) => t + 1)}
-                onOpenDiff={(path) => openDiff(currentProject.dir, path)}
-                onOpenCommit={(hash, title) => showFile(title, true, () => gitShow(currentProject.dir, hash), currentProject.dir, false)}
-              />
+            viewProject ? (
+              <>
+                {picker}
+                <GitPanel
+                  key={viewProject.dir}
+                  project={viewProject}
+                  files={changes}
+                  error={gitState?.error}
+                  tick={gitTick}
+                  onChange={() => setGitTick((t) => t + 1)}
+                  onOpenDiff={(path) => openDiff(viewProject.dir, path)}
+                  onOpenCommit={(hash, title) => showFile(title, true, () => gitShow(viewProject.dir, hash), viewProject.dir, false)}
+                />
+              </>
             ) : (
               <p className="git-note">ワークスペースを開くと、ここに git の変更が出ます。</p>
             )
           }
           files={
-            currentProject ? (
-              <FileTree
-                key={currentProject.dir}
-                project={currentProject}
-                tick={gitTick}
-                onOpen={(path) => openProjectFile(currentProject.dir, path)}
-              />
+            viewProject ? (
+              <>
+                {picker}
+                <FileTree
+                  key={viewProject.dir}
+                  project={viewProject}
+                  tick={gitTick}
+                  onOpen={(path) => openProjectFile(viewProject.dir, path)}
+                />
+              </>
             ) : (
               <p className="git-note">ワークスペースを開くと、ここにファイルが出ます。</p>
             )
@@ -617,7 +676,7 @@ function App() {
             color={currentProject?.color}
             onTab={setPaneTab}
             onCloseFile={() => {
-              if (currentDir !== undefined) setFileView(currentDir, () => undefined);
+              if (viewDir !== undefined) setFileView(viewDir, () => undefined);
               setPaneTab("zukai");
             }}
             // ファイルは覚えたまま閉じ、開き直したら同じタブで続きを読めるようにする

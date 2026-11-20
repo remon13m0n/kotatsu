@@ -115,6 +115,7 @@ pub fn run() {
             git::git_diff,
             git::git_files,
             git::git_show,
+            git::git_worktrees,
             files::existing_paths,
             files::read_text,
             files::read_project_file,

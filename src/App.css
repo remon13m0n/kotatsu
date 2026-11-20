@@ -424,6 +424,51 @@ body,
   flex-shrink: 0;
 }
 
+.worktree-picker {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  align-self: flex-start;
+  width: fit-content;
+  max-width: calc(100% - 8px);
+  margin: 8px 0 0;
+  padding: 4px 8px;
+  border-radius: 6px;
+  background: var(--bg-raised);
+  color: var(--fg);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.worktree-picker:hover {
+  background: var(--line);
+}
+
+.worktree-picker svg {
+  flex-shrink: 0;
+  color: var(--fg-muted);
+}
+
+.worktree-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.worktree-picker select {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+
+/* WebKit は select をマウスで選んだ後も focus-visible にするので、枠ではなく hover と同じ背景で示す */
+.worktree-picker:focus-within {
+  background: var(--line);
+}
+
 .git-note {
   margin: 4px 8px;
   color: var(--fg-muted);

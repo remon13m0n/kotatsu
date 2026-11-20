@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { isPartlyStaged, isStaged, parseNumstat, parseStatus, statusLetter } from "./git.ts";
+import { isPartlyStaged, isStaged, parseNumstat, parseStatus, parseWorktrees, statusLetter, worktreeOf } from "./git.ts";
 
 test("変更・追加・未追跡のファイルをそれぞれ読み取る", () => {
   const { files } = parseStatus(" M src/a.ts\0A  src/b.ts\0?? new.txt\0");
@@ -87,4 +87,50 @@ test("バイナリファイルは行数を持たない", () => {
   const counts = parseNumstat("-\t-\timage.png\0");
 
   assert.equal(counts.has("image.png"), false);
+});
+
+test("worktree は本体を先頭に、パスとブランチ名を読み取る", () => {
+  const out =
+    "worktree /repo\0HEAD 6595bf6\0branch refs/heads/main\0\0" +
+    "worktree /work/repo-feat-x\0HEAD 6595bf6\0branch refs/heads/feat/x\0\0";
+
+  assert.deepEqual(parseWorktrees(out), [
+    { path: "/repo", branch: "main" },
+    { path: "/work/repo-feat-x", branch: "feat/x" },
+  ]);
+});
+
+test("ブランチを持たない detached の worktree はブランチ名なしで残す", () => {
+  const [, detached] = parseWorktrees("worktree /repo\0HEAD a\0branch refs/heads/main\0\0worktree /wt\0HEAD a\0detached\0\0");
+
+  assert.deepEqual(detached, { path: "/wt", branch: undefined });
+});
+
+test("フォルダが消えた prunable の worktree は開けないので一覧から外す", () => {
+  const out =
+    "worktree /repo\0HEAD a\0branch refs/heads/main\0\0" +
+    "worktree /gone\0HEAD a\0branch refs/heads/gone\0prunable gitdir file points to non-existent location\0\0";
+
+  assert.deepEqual(
+    parseWorktrees(out).map((w) => w.path),
+    ["/repo"],
+  );
+});
+
+test("worktree そのものを開いたときは、本体ではなくその worktree を開いたフォルダの worktree とする", () => {
+  const worktrees = [{ path: "/repo", branch: "main" }, { path: "/work/repo-feat-x", branch: "feat/x" }];
+
+  assert.equal(worktreeOf(worktrees, "/work/repo-feat-x")?.branch, "feat/x");
+});
+
+test("本体の中に置かれた worktree を開いたときは、外側の本体ではなく内側の worktree を選ぶ", () => {
+  const worktrees = [{ path: "/repo", branch: "main" }, { path: "/repo/.claude/worktrees/a", branch: "a" }];
+
+  assert.equal(worktreeOf(worktrees, "/repo/.claude/worktrees/a/src")?.branch, "a");
+});
+
+test("名前の前半が同じだけの別フォルダは、その worktree の中とみなさない", () => {
+  const worktrees = [{ path: "/repo", branch: "main" }];
+
+  assert.equal(worktreeOf(worktrees, "/repo-other"), undefined);
 });
