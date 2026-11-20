@@ -5,14 +5,14 @@ const SIGN = { add: "+", del: "-", ctx: " " } as const;
 
 function Text({ line }: { line: DiffLine }) {
   if (!line.changed) return line.text || " ";
-  const [start, end] = line.changed;
-  return (
-    <>
-      {line.text.slice(0, start)}
-      <mark>{line.text.slice(start, end)}</mark>
-      {line.text.slice(end)}
-    </>
-  );
+  const parts = [];
+  let pos = 0;
+  for (const [start, end] of line.changed) {
+    parts.push(line.text.slice(pos, start), <mark key={start}>{line.text.slice(start, end)}</mark>);
+    pos = end;
+  }
+  parts.push(line.text.slice(pos));
+  return parts;
 }
 
 export function DiffView({ text }: { text: string }) {

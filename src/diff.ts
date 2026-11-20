@@ -3,8 +3,8 @@ export type DiffLine = {
   text: string;
   old?: number;
   new?: number;
-  // 対になる行と比べて変わった部分（text の中の [開始, 終了)）
-  changed?: [number, number];
+  // 対になる行と比べて変わった部分（text の中の [開始, 終了) の並び）
+  changed?: [number, number][];
 };
 export type Hunk = { header: string; lines: DiffLine[] };
 export type DiffFile = { path: string; note?: string; hunks: Hunk[] };
@@ -59,30 +59,56 @@ function markChanges(lines: DiffLine[]) {
     const adds: DiffLine[] = [];
     while (lines[i]?.kind === "add") adds.push(lines[i++]);
     for (let k = 0; k < Math.min(dels.length, adds.length); k++) {
-      const [a, b] = changedRange(dels[k].text, adds[k].text);
-      // 行のほとんどが変わっているなら、一部だけ強調するとかえって読みにくい
-      if (a[1] - a[0] <= dels[k].text.length / 2 && b[1] - b[0] <= adds[k].text.length / 2) {
-        dels[k].changed = a;
-        adds[k].changed = b;
-      }
+      const ranges = changedRanges(dels[k].text, adds[k].text);
+      if (ranges) [dels[k].changed, adds[k].changed] = ranges;
     }
     if (dels.length === 0 && adds.length === 0) i++;
   }
 }
 
-// 先頭と末尾の一致を除いた残りを、変わった部分とする。サロゲートペアの途中では切らない
-export function changedRange(a: string, b: string): [[number, number], [number, number]] {
-  let start = 0;
-  while (start < a.length && start < b.length && a[start] === b[start]) start++;
-  if (start > 0 && isHigh(a.charCodeAt(start - 1))) start--;
-  let end = 0;
-  while (end < a.length - start && end < b.length - start && a[a.length - 1 - end] === b[b.length - 1 - end]) end++;
-  if (end > 0 && isLow(a.charCodeAt(a.length - end))) end--;
-  return [
-    [start, a.length - end],
-    [start, b.length - end],
-  ];
-}
+// 日本語は空白で区切られないので、ラテン文字と数字の並び以外は 1 文字ずつ比べる。空白もまとめると、列幅が変わっただけの空白が丸ごと変更扱いになる。u フラグでサロゲートペアは 1 文字になる
+const TOKEN = /[\p{Script=Latin}\p{Nd}_]+|./gsu;
+// 比較は トークン数 × トークン数 の計算量なので、極端に長い行は諦める
+const MAX_CELLS = 1_000_000;
 
-const isHigh = (c: number) => c >= 0xd800 && c <= 0xdbff;
-const isLow = (c: number) => c >= 0xdc00 && c <= 0xdfff;
+type Range = [number, number];
+
+// トークン単位の最長共通部分列 (LCS) に入らなかった所を、変わった部分とする。
+// 空白以外に共通する所がなければ別物の行とみなし、強調しない
+export function changedRanges(a: string, b: string): [Range[], Range[]] | undefined {
+  const ta = a.match(TOKEN) ?? [];
+  const tb = b.match(TOKEN) ?? [];
+  if (ta.length * tb.length > MAX_CELLS) return undefined;
+  // dp[i][j] = ta[i..] と tb[j..] の LCS の長さ
+  const dp = Array.from({ length: ta.length + 1 }, () => new Uint32Array(tb.length + 1));
+  for (let i = ta.length - 1; i >= 0; i--)
+    for (let j = tb.length - 1; j >= 0; j--)
+      dp[i][j] = ta[i] === tb[j] ? dp[i + 1][j + 1] + 1 : Math.max(dp[i + 1][j], dp[i][j + 1]);
+
+  const ra: Range[] = [];
+  const rb: Range[] = [];
+  const push = (rs: Range[], from: number, len: number) => {
+    const last = rs[rs.length - 1];
+    if (last && last[1] === from) last[1] += len;
+    else rs.push([from, from + len]);
+  };
+  let i = 0;
+  let j = 0;
+  let pa = 0;
+  let pb = 0;
+  let sharesText = false;
+  while (i < ta.length || j < tb.length) {
+    if (i < ta.length && j < tb.length && ta[i] === tb[j]) {
+      if (ta[i].trim()) sharesText = true;
+      pa += ta[i++].length;
+      pb += tb[j++].length;
+    } else if (j < tb.length && (i === ta.length || dp[i][j + 1] >= dp[i + 1][j])) {
+      push(rb, pb, tb[j].length);
+      pb += tb[j++].length;
+    } else {
+      push(ra, pa, ta[i].length);
+      pa += ta[i++].length;
+    }
+  }
+  return sharesText ? [ra, rb] : undefined;
+}

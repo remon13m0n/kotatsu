@@ -1,22 +1,34 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { changedRange, parseDiff } from "./diff.ts";
+import { changedRanges, parseDiff } from "./diff.ts";
 
 test("1 文字だけ変えた行は、その 1 文字を変わった部分とする", () => {
-  const range = changedRange("左サイドバーには2つのタブがある。", "左サイドバーには3つのタブがある。");
+  const ranges = changedRanges("左サイドバーには2つのタブがある。", "左サイドバーには3つのタブがある。");
 
-  assert.deepEqual(range, [
-    [8, 9],
-    [8, 9],
-  ]);
+  assert.deepEqual(ranges, [[[8, 9]], [[8, 9]]]);
 });
 
 test("絵文字を差し替えたときは、サロゲートペアの途中で区切らない", () => {
-  const range = changedRange("a😀b", "a😃b");
+  const ranges = changedRanges("a😀b", "a😃b");
 
-  assert.deepEqual(range, [
-    [1, 3],
-    [1, 3],
+  assert.deepEqual(ranges, [[[1, 3]], [[1, 3]]]);
+});
+
+test("英単語は単語ごと差し替わった部分とする", () => {
+  const ranges = changedRanges("const foo = 1;", "const bar = 1;");
+
+  assert.deepEqual(ranges, [[[6, 9]], [[6, 9]]]);
+});
+
+test("表の列幅が変わった行は、空白の増減と中身の変更を別々の部分とする", () => {
+  const ranges = changedRanges("| `a` | 同上 |", "| `a`   | 新しい説明 |");
+
+  assert.deepEqual(ranges, [
+    [[8, 10]],
+    [
+      [6, 8],
+      [10, 15],
+    ],
   ]);
 });
 
