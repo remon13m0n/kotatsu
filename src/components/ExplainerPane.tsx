@@ -1,6 +1,7 @@
-import { useMemo, useRef, useState, type KeyboardEvent, type PointerEvent, type SyntheticEvent } from "react";
+import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent, type SyntheticEvent } from "react";
 import { openUrl } from "@tauri-apps/plugin-opener";
-import { renderMarkdown } from "../markdown";
+import { readProjectImage } from "../ipc";
+import { inlineImages, renderMarkdown } from "../markdown";
 import { CodeView } from "./CodeView";
 import { DiffView } from "./DiffView";
 import type { FileView } from "../types";
@@ -130,13 +131,13 @@ function FileBody({ file, preview }: { file: FileView; preview: boolean }) {
   if (file.error !== undefined) return <pre className="git-error">{file.error}</pre>;
   if (file.text === undefined) return <p className="explainer-empty">読み込み中…</p>;
   if (file.text === "" && !file.diff) return <p className="explainer-empty">空のファイルです。</p>;
-  if (preview) return <MarkdownPreview text={file.text} />;
+  if (preview) return <MarkdownPreview text={file.text} path={file.title} dir={file.dir} />;
   if (file.diff) return <DiffView text={file.text} />;
   return <CodeView text={file.text} path={file.title} />;
 }
 
-function MarkdownPreview({ text }: { text: string }) {
-  const html = useMemo(() => renderMarkdown(text), [text]);
+function MarkdownPreview({ text, path, dir }: { text: string; path: string; dir?: string }) {
+  const [html, setHtml] = useState<string>();
   const [height, setHeight] = useState<number>();
   const observer = useRef<ResizeObserver>(null);
 
@@ -157,6 +158,16 @@ function MarkdownPreview({ text }: { text: string }) {
       if (/^https?:/.test(a.href)) void openUrl(a.href);
     });
   }
+
+  useEffect(() => {
+    let current = true;
+    const rendered = renderMarkdown(text);
+    if (dir === undefined) setHtml(rendered);
+    else void inlineImages(rendered, path, (p) => readProjectImage(dir, p)).then((h) => current && setHtml(h));
+    return () => {
+      current = false;
+    };
+  }, [text, path, dir]);
 
   return (
     <div className="markdown">

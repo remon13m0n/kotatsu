@@ -19,3 +19,43 @@ img { max-width: 100%; height: auto; }
 export function renderMarkdown(text: string): string {
   return STYLE + marked.parse(text, { async: false });
 }
+
+// プレビューは srcdoc なので相対パスの起点がなく、CSP で data: の画像しか通さない。
+// そこで Markdown ファイルからの相対パスをプロジェクト内のパスに直して、読んだ画像を埋め込む
+export function imagePath(markdownPath: string, src: string): string | undefined {
+  // https: や data: や / 始まりは埋め込まない。外部の画像は CSP で止めたままにする
+  if (/^([a-z][a-z0-9+.-]*:|\/)/i.test(src)) return undefined;
+  const dir = markdownPath.replace(/(:\d+)*$/, "").replace(/[^/]*$/, "");
+  try {
+    return dir + decodeURIComponent(src.replace(/[?#].*$/, ""));
+  } catch {
+    return undefined;
+  }
+}
+
+export async function inlineImages(
+  html: string,
+  markdownPath: string,
+  load: (path: string) => Promise<string>,
+): Promise<string> {
+  // DOMParser で作った文書は画像を読みに行かず、スクリプトも動かさない
+  const doc = new DOMParser().parseFromString(html, "text/html");
+  const inline = async (src: string) => {
+    const path = imagePath(markdownPath, src);
+    return path === undefined ? src : load(path).catch(() => src);
+  };
+  await Promise.all([
+    ...Array.from(doc.querySelectorAll("img[src]"), async (img) => {
+      img.setAttribute("src", await inline(img.getAttribute("src") ?? ""));
+    }),
+    // <picture> のダークモード用の画像は <source srcset="a.png 2x, b.png"> の形で書かれる
+    ...Array.from(doc.querySelectorAll("source[srcset]"), async (source) => {
+      const candidates = (source.getAttribute("srcset") ?? "").split(/,\s+/).map(async (candidate) => {
+        const [url = "", ...descriptor] = candidate.trim().split(/\s+/);
+        return [await inline(url), ...descriptor].join(" ");
+      });
+      source.setAttribute("srcset", (await Promise.all(candidates)).join(", "));
+    }),
+  ]);
+  return doc.documentElement.outerHTML;
+}

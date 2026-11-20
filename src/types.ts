@@ -11,7 +11,8 @@ export type CharacterStatus =
 
 export type StatusEvent = { id: PtyId; status: CharacterStatus };
 
-export type FileView = { title: string; diff: boolean; text?: string; error?: string };
+// dir は Markdown の画像の相対パスを解決する起点。画像のときは text に data: URL が入る
+export type FileView = { title: string; diff: boolean; dir?: string; text?: string; error?: string };
 
 export type ExplainerUpdate = { id: PtyId; html: string; done: boolean };
 

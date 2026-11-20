@@ -21,3 +21,17 @@ export function buildTree(paths: string[]): Tree {
 export function sortedEntries(tree: Tree): [string, Tree | null][] {
   return [...tree].sort(([a, x], [b, y]) => Number(x === null) - Number(y === null) || a.localeCompare(b));
 }
+
+// 読める種類は Rust 側の IMAGE_EXTENSIONS と揃える
+const IMAGE_TYPES = new Map([
+  ["png", "image/png"],
+  ["jpg", "image/jpeg"],
+  ["jpeg", "image/jpeg"],
+  ["gif", "image/gif"],
+  ["webp", "image/webp"],
+  ["svg", "image/svg+xml"],
+]);
+
+export function imageType(path: string): string | undefined {
+  return IMAGE_TYPES.get(/\.([^./]+)$/.exec(path)?.[1].toLowerCase() ?? "");
+}

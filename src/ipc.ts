@@ -1,6 +1,7 @@
 import { Channel, invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { CHARACTER } from "./character";
+import { imageType } from "./files";
 import type { ExplainerUpdate, PtyId, StatusEvent } from "./types";
 
 export type PtySpawner = (
@@ -53,4 +54,15 @@ export const gitCommit = (dir: string, message: string) => invoke<void>("git_com
 export const existingPaths = (dir: string, specs: string[]) => invoke<boolean[]>("existing_paths", { dir, specs });
 export const readText = (dir: string, spec: string) => invoke<string>("read_text", { dir, spec });
 export const readProjectFile = (dir: string, path: string) => invoke<string>("read_project_file", { dir, path });
+// 画面の CSP は画像を data: でしか通さないので、読んだバイト列を data: URL にする
+export const readProjectImage = (dir: string, path: string) =>
+  invoke<ArrayBuffer>("read_project_image", { dir, path }).then(
+    (buf) =>
+      new Promise<string>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result));
+        reader.onerror = () => reject(reader.error);
+        reader.readAsDataURL(new Blob([buf], { type: imageType(path) }));
+      }),
+  );
 export const gitDiff = (dir: string, path: string) => invoke<string>("git_diff", { dir, path });

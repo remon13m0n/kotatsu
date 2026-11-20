@@ -54,7 +54,7 @@ pub async fn existing_paths(dir: String, specs: Vec<String>) -> Vec<bool> {
 const MAX_BYTES: u64 = 1024 * 1024;
 
 // /dev/zero は大きさが 0 と出るのに読み終わらず、FIFO は開いただけで止まるので、普通のファイルだけを読む
-fn read_file(path: &Path) -> Result<String, String> {
+fn read_bytes(path: &Path, max: u64) -> Result<Vec<u8>, String> {
     let meta = std::fs::metadata(path).map_err(|e| e.to_string())?;
     if !meta.is_file() {
         return Err("普通のファイルではないので表示しません".to_owned());
@@ -62,12 +62,16 @@ fn read_file(path: &Path) -> Result<String, String> {
     let mut bytes = Vec::new();
     // 調べた後に中身が伸びても読みすぎないよう、上限で打ち切る
     std::fs::File::open(path)
-        .and_then(|f| f.take(MAX_BYTES + 1).read_to_end(&mut bytes))
+        .and_then(|f| f.take(max + 1).read_to_end(&mut bytes))
         .map_err(|e| e.to_string())?;
-    if bytes.len() as u64 > MAX_BYTES {
-        return Err(format!("{} KB を超えるので表示しません", MAX_BYTES / 1024));
+    if bytes.len() as u64 > max {
+        return Err(format!("{} KB を超えるので表示しません", max / 1024));
     }
-    String::from_utf8(bytes).map_err(|_| "テキストではないファイルは表示できません".to_owned())
+    Ok(bytes)
+}
+
+fn read_file(path: &Path) -> Result<String, String> {
+    String::from_utf8(read_bytes(path, MAX_BYTES)?).map_err(|_| "テキストではないファイルは表示できません".to_owned())
 }
 
 // ターミナルから開くとき。~/ も行番号付きの指定もそのまま来る
@@ -78,13 +82,37 @@ pub async fn read_text(dir: String, spec: String) -> Result<String, String> {
 
 // ファイルツリーや git から開くとき。名前は文字どおりのパスで、~ という名前のフォルダや a.ts:12 という名前のファイルもある。
 // リポジトリに置かれたシンボリックリンクで外のファイルを見せられないよう、実体がプロジェクトの中にあるものだけ読む
-pub fn read_in_project(dir: &str, path: &str) -> Result<String, String> {
+fn in_project(dir: &str, path: &str) -> Result<PathBuf, String> {
     let root = Path::new(dir).canonicalize().map_err(|e| e.to_string())?;
     let real = root.join(path).canonicalize().map_err(|e| e.to_string())?;
     if !real.starts_with(&root) {
         return Err("プロジェクトの外を指しているので表示しません".to_owned());
     }
-    read_file(&real)
+    Ok(real)
+}
+
+pub fn read_in_project(dir: &str, path: &str) -> Result<String, String> {
+    read_file(&in_project(dir, path)?)
+}
+
+// 画像は DOM に並べず 1 枚の絵として描くので、テキストより大きくてよい
+const MAX_IMAGE_BYTES: u64 = 8 * 1024 * 1024;
+const IMAGE_EXTENSIONS: [&str; 6] = ["png", "jpg", "jpeg", "gif", "webp", "svg"];
+
+// Markdown に書かれたパスで鍵などを読み込ませないよう、拡張子が画像のものだけ読む。
+// 呼び側で base64 にできるよう、JSON の数値配列ではなくバイト列のまま返す
+pub fn read_image_in_project(dir: &str, path: &str) -> Result<Vec<u8>, String> {
+    let real = in_project(dir, path)?;
+    let ext = real.extension().and_then(|e| e.to_str()).unwrap_or("").to_ascii_lowercase();
+    if !IMAGE_EXTENSIONS.contains(&ext.as_str()) {
+        return Err("画像ではないので読みません".to_owned());
+    }
+    read_bytes(&real, MAX_IMAGE_BYTES)
+}
+
+#[tauri::command]
+pub async fn read_project_image(dir: String, path: String) -> Result<tauri::ipc::Response, String> {
+    read_image_in_project(&dir, &path).map(tauri::ipc::Response::new)
 }
 
 #[tauri::command]
@@ -94,7 +122,7 @@ pub async fn read_project_file(dir: String, path: String) -> Result<String, Stri
 
 #[cfg(test)]
 mod tests {
-    use super::{lexical, read_file, read_in_project, split_position};
+    use super::{lexical, read_file, read_image_in_project, read_in_project, split_position};
     use std::path::Path;
 
     #[test]
@@ -144,5 +172,20 @@ mod tests {
 
         std::fs::remove_dir_all(&dir).unwrap();
         assert_eq!(result.unwrap(), "inside");
+    }
+
+    #[test]
+    fn refuses_non_image_even_inside_the_project() {
+        let dir = std::env::temp_dir().join(format!("kotatsu-image-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("id_rsa"), "secret").unwrap();
+        std::fs::write(dir.join("a.PNG"), [0x89, b'P', b'N', b'G']).unwrap();
+
+        let secret = read_image_in_project(&dir.to_string_lossy(), "id_rsa");
+        let image = read_image_in_project(&dir.to_string_lossy(), "a.PNG");
+
+        std::fs::remove_dir_all(&dir).unwrap();
+        assert!(secret.is_err());
+        assert_eq!(image.unwrap(), vec![0x89, b'P', b'N', b'G']);
     }
 }

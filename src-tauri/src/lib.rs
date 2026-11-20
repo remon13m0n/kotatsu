@@ -118,6 +118,7 @@ pub fn run() {
             files::existing_paths,
             files::read_text,
             files::read_project_file,
+            files::read_project_image,
             explainer::set_auto_zukai,
             explainer::zukai_last_reply,
         ])

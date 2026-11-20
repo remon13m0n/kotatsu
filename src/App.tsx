@@ -155,8 +155,8 @@ function App() {
     else streaming.current.add(id);
   });
 
-  function showFile(title: string, diff: boolean, load: Promise<string>) {
-    const view = { title, diff };
+  function showFile(title: string, diff: boolean, load: Promise<string>, dir?: string) {
+    const view = { title, diff, dir };
     setFileView(view);
     setPaneTab("file");
     setExplainerOpen(true);
@@ -167,7 +167,7 @@ function App() {
       (e: unknown) => settle({ error: String(e) }),
     );
   }
-  const openFile = (dir: string, spec: string) => showFile(spec, false, readText(dir, spec));
+  const openFile = (dir: string, spec: string) => showFile(spec, false, readText(dir, spec), dir);
 
   const handleKey = useEffectEvent((e: KeyboardEvent) => {
     const shortcut = shortcutOf(e);
@@ -451,7 +451,10 @@ function App() {
                 key={currentProject.dir}
                 project={currentProject}
                 tick={gitTick}
-                onOpen={(path) => showFile(path, false, readProjectFile(currentProject.dir, path))}
+                onOpen={(path) => {
+                  const { dir } = currentProject;
+                  showFile(path, false, readProjectFile(dir, path), dir);
+                }}
               />
             ) : (
               <p className="git-note">プロジェクトを開くと、ここにファイルが出ます。</p>
