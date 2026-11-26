@@ -41,7 +41,18 @@ export function CodeView({ text, path }: { text: string; path: string }) {
       <pre className="code-gutter" aria-hidden="true">
         {Array.from({ length: count }, (_, i) => i + 1).join("\n")}
       </pre>
-      <pre className="code-body">{body}</pre>
+      {/* WebView の Cmd+A はページ全体を選ぶので、クリックでここにフォーカスを置き、選ぶ範囲を本文に絞る */}
+      <pre
+        className="code-body"
+        tabIndex={-1}
+        onKeyDown={(e) => {
+          if (e.key !== "a" || !e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return;
+          e.preventDefault();
+          getSelection()?.selectAllChildren(e.currentTarget);
+        }}
+      >
+        {body}
+      </pre>
     </div>
   );
 }
