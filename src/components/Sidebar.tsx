@@ -78,6 +78,7 @@ export function Sidebar({
   children,
 }: Props) {
   const now = useNow(groups.some((g) => g.sessions.some((s) => s.status.kind === "thinking")));
+  const unread = groups.reduce((n, g) => n + g.sessions.filter((s) => s.unread).length, 0);
   const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(new Set());
 
   const toggle = (dir: string) =>
@@ -95,7 +96,7 @@ export function Sidebar({
           role="tab"
           className="sidebar-tab"
           aria-selected={tab === "projects"}
-          aria-label="ワークスペース"
+          aria-label={unread ? `ワークスペース（完了 ${unread} 件）` : "ワークスペース"}
           title="ワークスペース（Cmd+Ctrl+W）"
           onClick={() => onTab("projects")}
         >
@@ -104,6 +105,11 @@ export function Sidebar({
             <path d="m22 17.65-9.17 4.16a2 2 0 0 1-1.66 0L2 17.65" />
             <path d="m22 12.65-9.17 4.16a2 2 0 0 1-1.66 0L2 12.65" />
           </svg>
+          {!!unread && (
+            <span className="tab-count unread" aria-hidden="true">
+              {unread}
+            </span>
+          )}
         </button>
         <button
           type="button"

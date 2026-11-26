@@ -410,6 +410,11 @@ body,
   justify-content: center;
 }
 
+.tab-count.unread {
+  background: var(--chara);
+  color: var(--bg);
+}
+
 .git {
   display: flex;
   flex: 1;
