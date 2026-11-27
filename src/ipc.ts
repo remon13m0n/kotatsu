@@ -2,7 +2,7 @@ import { Channel, invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { CHARACTER } from "./character";
 import { imageType } from "./files";
-import type { ExplainerUpdate, PtyId, StatusEvent } from "./types";
+import type { Agent, ExplainerUpdate, PtyId, StatusEvent } from "./types";
 
 export type PtySpawner = (
   cols: number,
@@ -11,7 +11,7 @@ export type PtySpawner = (
 ) => Promise<PtyId>;
 
 function spawner(
-  command: "pty_spawn" | "pty_spawn_claude",
+  command: "pty_spawn" | "pty_spawn_agent",
   args: Record<string, string | null> = {},
 ): PtySpawner {
   return (cols, rows, onData) => {
@@ -22,8 +22,10 @@ function spawner(
 }
 
 export const ptySpawn = (dir: string) => spawner("pty_spawn", { dir });
-export const ptySpawnClaude = (dir: string, persona: boolean) =>
-  spawner("pty_spawn_claude", { dir, character: persona ? CHARACTER : null });
+export const ptySpawnAgent = (dir: string, agent: Agent, persona: boolean) =>
+  spawner("pty_spawn_agent", { dir, agent, character: persona ? CHARACTER : null });
+
+export const installedAgents = () => invoke<Agent[]>("installed_agents");
 
 export const ptyWrite = (id: PtyId, data: string) =>
   invoke<void>("pty_write", { id, data });

@@ -10,15 +10,27 @@ import { Terminal } from "./components/Terminal";
 import { CHARACTER, GREETINGS, PLAIN_GREETINGS } from "./character";
 import { parseStatus, parseWorktrees, worktreeOf, type Worktree } from "./git";
 import { imageType } from "./files";
-import { gitDiff, gitShow, gitStatus, gitWorktrees, onExplainerUpdate, readProjectFile, readProjectImage, readText, onStatus, ptySpawnClaude, setAutoZukai, zukaiLastReply } from "./ipc";
+import { gitDiff, gitShow, gitStatus, gitWorktrees, onExplainerUpdate, readProjectFile, readProjectImage, readText, onStatus, installedAgents, ptySpawnAgent, setAutoZukai, zukaiLastReply } from "./ipc";
 import { shortcutOf, type Shortcut } from "./shortcuts";
-import type { CharacterStatus, ClaudeSession, ExplainerUpdate, FileView, Project, PtyId, Session, StatusEvent } from "./types";
+import {
+  AGENTS,
+  type Agent,
+  type AgentSession,
+  type CharacterStatus,
+  type ExplainerUpdate,
+  type FileView,
+  type Project,
+  type PtyId,
+  type Session,
+  type StatusEvent,
+} from "./types";
 import "./App.css";
 
 const IDLE: CharacterStatus = { kind: "idle" };
 const GROUP_COLORS = 4;
 const STYLE_KEY = "portraitStyle";
 const PERSONA_KEY = "persona";
+const AGENT_KEY = "agent";
 
 const BUSY: ReadonlySet<CharacterStatus["kind"]> = new Set(["thinking", "talking", "working", "waiting"]);
 
@@ -78,7 +90,7 @@ function App() {
   const [projects, setProjects] = useState<Project[]>([]);
   // claude を全部閉じてもプロジェクトに留まれるよう、選択中の claude とは別に持つ
   const [chosenDir, setCurrentDir] = useState<string>();
-  const [sessions, setSessions] = useState<ClaudeSession[]>([]);
+  const [sessions, setSessions] = useState<AgentSession[]>([]);
   const [chosenKey, setSelected] = useState<number>();
   const [claudeIds, setClaudeIds] = useState<Record<number, PtyId>>({});
   const [titles, setTitles] = useState<Record<number, string>>({});
@@ -97,6 +109,10 @@ function App() {
   );
   // 性能が気になる作業ではキャラを外せるよう、新しく開く claude にペルソナを付けるかを選べる
   const [persona, setPersona] = useState(() => loadSetting(PERSONA_KEY, ["on", "off"], "off") === "on");
+  const [savedAgent, setSavedAgent] = useState<Agent>(() => loadSetting(AGENT_KEY, AGENTS, "claude"));
+  const [installed, setInstalled] = useState<Agent[]>([]);
+  // 前回使った CLI を消した人が、開けないものを既定にしたままにならないようにする
+  const agent = installed.length > 0 && !installed.includes(savedAgent) ? installed[0] : savedAgent;
   const [sidebarTab, setSidebarTab] = useState<SidebarTab>("projects");
   // ステージやコミットのあと、次のポーリングを待たずに読み直すためのきっかけ
   const [gitTick, setGitTick] = useState(0);
@@ -257,6 +273,12 @@ function App() {
   });
 
   useEffect(() => {
+    installedAgents()
+      .then(setInstalled)
+      .catch((err: unknown) => console.error("CLI を探せませんでした", err));
+  }, []);
+
+  useEffect(() => {
     const stopStatus = onStatus((e) => handleStatus(e));
     const stopExplainer = onExplainerUpdate((e) => handleExplainer(e));
     const onKey = (e: KeyboardEvent) => handleKey(e);
@@ -336,11 +358,13 @@ function App() {
     setLastSession((prev) => ({ ...prev, [dir]: key }));
   }
 
-  function addSession(dir: string) {
+  function addSession(dir: string, chosen: Agent = agent) {
     const key = nextKey.current++;
     const n = nextNumber(sessions, dir);
-    setSessions((prev) => [...prev, { key, dir, n, persona }]);
+    setSessions((prev) => [...prev, { key, dir, n, agent: chosen, persona }]);
     selectSession(key, dir);
+    setSavedAgent(chosen);
+    saveSetting(AGENT_KEY, chosen);
   }
 
   function addShell(dir: string) {
@@ -494,12 +518,13 @@ function App() {
         const id = claudeIds[s.key];
         const status = settle((id !== undefined && statuses[id]) || IDLE, titles[s.key]);
         const isUnread = status.kind === "done" && id !== undefined && unread[id] === true;
-        return { key: s.key, label: sessionLabel(s, titles[s.key]), status, unread: isUnread };
+        return { key: s.key, label: sessionLabel(s, titles[s.key]), status, unread: isUnread, agent: s.agent };
       }),
   }));
 
   // セッションを選んでいないときは、これから開くセッションに付くかどうかで出し分ける
-  const portraitPersona = mine.find((s) => s.key === selected)?.persona ?? persona;
+  const selectedSession = mine.find((s) => s.key === selected);
+  const portraitPersona = selectedSession?.persona ?? persona;
   const greetings = portraitPersona ? GREETINGS : PLAIN_GREETINGS;
   const greeting = projects.length === 0 ? greetings.first : greetings.idle;
 
@@ -573,6 +598,8 @@ function App() {
           onOpen={openProject}
           onClose={closeProject}
           onCloseSession={closeSession}
+          agent={agent}
+          agents={installed}
           persona={persona}
           onTogglePersona={togglePersona}
           tab={sidebarTab}
@@ -616,6 +643,7 @@ function App() {
           <Portrait
             status={selectedStatus ?? IDLE}
             persona={portraitPersona}
+            agent={selectedSession?.agent ?? agent}
             line={(selectedId !== undefined && lastLines[selectedId]) || greeting}
             style={portraitStyle}
             onToggleStyle={toggleStyle}
@@ -624,18 +652,18 @@ function App() {
         <main className="main">
           <div className="claude-area">
             {projects.length === 0 && (
-              <p className="empty">「+ ワークスペースを開く」（Cmd+O）でフォルダを選ぶと、{persona ? CHARACTER : "claude"} が手伝います。</p>
+              <p className="empty">「+ ワークスペースを開く」（Cmd+O）でフォルダを選ぶと、{persona ? CHARACTER : agent} が手伝います。</p>
             )}
             {currentProject && selected === undefined && (
               <p className="empty">
-                {currentProject.name} の claude はすべて閉じています。「+ claude を追加」（Cmd+N）で開けます。
+                {currentProject.name} のセッションはすべて閉じています。「+ {agent} を追加」（Cmd+N）で開けます。
               </p>
             )}
             {sessions.map((s) => (
               <Terminal
                 key={s.key}
                 dir={s.dir}
-                spawn={ptySpawnClaude(s.dir, s.persona)}
+                spawn={ptySpawnAgent(s.dir, s.agent, s.persona)}
                 onSpawn={(id) => {
                   liveIds.current.add(id);
                   setClaudeIds((prev) => ({ ...prev, [s.key]: id }));

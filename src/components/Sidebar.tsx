@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { Menu } from "@tauri-apps/api/menu";
-import type { CharacterStatus, Project } from "../types";
+import { CheckMenuItem, Menu } from "@tauri-apps/api/menu";
+import type { Agent, CharacterStatus, Project } from "../types";
 import { Face } from "./Portrait";
 
 export type SessionView = {
@@ -8,6 +8,7 @@ export type SessionView = {
   label: string;
   status: CharacterStatus;
   unread: boolean;
+  agent: Agent;
 };
 export type GroupView = Project & { sessions: SessionView[] };
 export type SidebarTab = "projects" | "git" | "files";
@@ -16,10 +17,12 @@ type Props = {
   groups: GroupView[];
   selected?: number;
   onSelect: (key: number) => void;
-  onAdd: (dir: string) => void;
+  onAdd: (dir: string, agent?: Agent) => void;
   onOpen: () => void;
   onClose: (dir: string) => void;
   onCloseSession: (key: number) => void;
+  agent: Agent;
+  agents: readonly Agent[];
   persona: boolean;
   onTogglePersona: () => void;
   tab: SidebarTab;
@@ -67,6 +70,8 @@ export function Sidebar({
   onOpen,
   onClose,
   onCloseSession,
+  agent,
+  agents,
   persona,
   onTogglePersona,
   tab,
@@ -79,6 +84,14 @@ export function Sidebar({
   const now = useNow(groups.some((g) => g.sessions.some((s) => s.status.kind === "thinking")));
   const unread = groups.reduce((n, g) => n + g.sessions.filter((s) => s.unread).length, 0);
   const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(new Set());
+  // 1 つしか入っていない人には、選べないメニューも全部同じタグも要らない
+  const choosable = agents.length > 1;
+
+  const chooseAgent = (dir: string) =>
+    Promise.all(agents.map((a) => CheckMenuItem.new({ text: a, checked: a === agent, action: () => onAdd(dir, a) })))
+      .then((items) => Menu.new({ items }))
+      .then((m) => m.popup())
+      .catch((err: unknown) => console.error("メニューを開けませんでした", err));
 
   const toggle = (dir: string) =>
     setCollapsed((prev) => {
@@ -214,15 +227,29 @@ export function Sidebar({
                           <span className="session-body">
                             <span className="session-head">
                               <span className="session-label">{s.label}</span>
+                              {choosable && <span className="tag">{s.agent}</span>}
                               {s.unread && <span className="badge" role="img" aria-label="完了" title="完了">✓</span>}
                             </span>
                             <span className="session-status">{statusLabel(s.status, now)}</span>
                           </span>
                         </button>
                       ))}
-                      <button type="button" className="add-session" onClick={() => onAdd(g.dir)}>
-                        + claude を追加
-                      </button>
+                      <div className="add-row">
+                        <button type="button" className="add-session" onClick={() => onAdd(g.dir)}>
+                          + {agent} を追加
+                        </button>
+                        {choosable && (
+                          <button
+                            type="button"
+                            className="add-choose"
+                            aria-label="CLI を選んで追加"
+                            title="CLI を選んで追加"
+                            onClick={() => chooseAgent(g.dir)}
+                          >
+                            ▾
+                          </button>
+                        )}
+                      </div>
                     </>
                   )}
                 </li>

@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { CHARACTER } from "../character";
-import type { CharacterStatus } from "../types";
+import type { Agent, CharacterStatus } from "../types";
 
 type Kind = CharacterStatus["kind"];
 
@@ -68,13 +68,14 @@ function bubbleText(line: string): string {
 type Props = {
   status: CharacterStatus;
   persona: boolean;
+  agent: Agent;
   line?: string;
   style: PortraitStyle;
   onToggleStyle: () => void;
 };
 
-export function Portrait({ status, persona, line, style, onToggleStyle }: Props) {
-  const name = persona ? CHARACTER : "claude";
+export function Portrait({ status, persona, agent, line, style, onToggleStyle }: Props) {
+  const name = persona ? CHARACTER : agent;
   const base = `../../characters/${CHARACTER}_${status.kind}`;
   const file = `${CHARACTER}_${status.kind}.png`;
   const face = useFace(status.kind);

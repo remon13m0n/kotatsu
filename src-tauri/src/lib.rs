@@ -104,7 +104,8 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             pty::pty_spawn,
-            pty::pty_spawn_claude,
+            pty::pty_spawn_agent,
+            agent::installed_agents,
             pty::pty_write,
             pty::pty_resize,
             pty::pty_kill,

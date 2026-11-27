@@ -151,10 +151,11 @@ pub fn pty_spawn(
 }
 
 #[tauri::command]
-pub fn pty_spawn_claude(
+pub fn pty_spawn_agent(
     app: AppHandle,
     ptys: State<'_, Ptys>,
     hook: State<'_, HookServer>,
+    agent: Agent,
     dir: String,
     character: Option<String>,
     cols: u16,
@@ -167,7 +168,6 @@ pub fn pty_spawn_claude(
     // claude を直接起動すると、PATH がアプリ起動時に / で取り込んだものに固まり、mise などがプロジェクトごとに切り替える
     // node のバージョンが効かない。プロジェクトのフォルダで対話ログインシェルを通し、.zshrc に PATH を決めさせる
     // ponytail: "$@" は sh 系の書き方なので fish では動かない。fish の人が使うなら $argv に分岐する
-    let agent = Agent::Claude;
     let shell = std::env::var("SHELL").unwrap_or_else(|_| "/bin/zsh".to_owned());
     let mut cmd = CommandBuilder::new(shell);
     // コマンド名を -c の文字列に埋め込むと、シェルの記号として解釈されうるので $0 で渡す

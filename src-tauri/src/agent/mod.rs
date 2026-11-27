@@ -4,16 +4,20 @@ use std::path::Path;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use portable_pty::CommandBuilder;
+use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use crate::hook_server::CharacterStatus;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
 pub enum Agent {
     Claude,
 }
 
 impl Agent {
+    const ALL: [Agent; 1] = [Agent::Claude];
+
     // コマンド名と hook の URL の両方に使う
     pub fn name(self) -> &'static str {
         match self {
@@ -22,10 +26,7 @@ impl Agent {
     }
 
     pub fn from_name(name: &str) -> Option<Self> {
-        match name {
-            "claude" => Some(Agent::Claude),
-            _ => None,
-        }
+        Self::ALL.into_iter().find(|a| a.name() == name)
     }
 
     pub fn configure(self, cmd: &mut CommandBuilder, hook_url: &str, persona: Option<&Path>) {
@@ -39,6 +40,16 @@ impl Agent {
             Agent::Claude => claude::to_status(hook),
         }
     }
+}
+
+// PATH は起動時にログインシェルのものを取り込んであるので、シェルを通さずに探せる
+#[tauri::command]
+pub fn installed_agents() -> Vec<Agent> {
+    let path = std::env::var_os("PATH").unwrap_or_default();
+    Agent::ALL
+        .into_iter()
+        .filter(|a| std::env::split_paths(&path).any(|dir| dir.join(a.name()).is_file()))
+        .collect()
 }
 
 fn now_ms() -> u64 {

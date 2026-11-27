@@ -31,4 +31,7 @@ export type Project = { dir: string; name: string; color: number };
 // PtyId は spawn が終わるまで決まらないため、描画用の key は別に持つ
 export type Session = { key: number; dir: string; n: number };
 
-export type ClaudeSession = Session & { persona: boolean };
+export const AGENTS = ["claude"] as const;
+export type Agent = (typeof AGENTS)[number];
+
+export type AgentSession = Session & { agent: Agent; persona: boolean };
