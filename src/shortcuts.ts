@@ -8,7 +8,23 @@ export type Shortcut =
   | { type: "closeTerminal" }
   | { type: "sidebarTab"; tab: SidebarTab }
   | { type: "selectTab"; index: number }
-  | { type: "selectProject"; index: number };
+  | { type: "selectProject"; index: number }
+  | { type: "cheatsheet" };
+
+export const CHEATSHEET: [keys: string, action: string][] = [
+  ["Ctrl+`", "下部パネルを開閉"],
+  ["Ctrl+;", "claude と自分用ターミナルを行き来"],
+  ["Cmd+1〜9", "N 番目のタブへ"],
+  ["Cmd+Ctrl+1〜9", "N 番目のワークスペースへ"],
+  ["Cmd+N", "ターミナルを新しく開く"],
+  ["Cmd+W", "ターミナルを閉じる"],
+  ["Cmd+O", "ワークスペースを開く"],
+  ["Cmd+Ctrl+W", "サイドバー: ワークスペース"],
+  ["Cmd+Ctrl+G", "サイドバー: Git"],
+  ["Cmd+Ctrl+E", "サイドバー: ファイル"],
+  ["Cmd+,", "この一覧を開閉"],
+  ["Cmd+クリック", "ファイルパスや URL を開く"],
+];
 
 type Keys = Pick<KeyboardEvent, "key" | "code" | "ctrlKey" | "metaKey" | "altKey" | "shiftKey">;
 
@@ -37,6 +53,8 @@ export function shortcutOf(e: Keys): Shortcut | undefined {
       return { type: "newTerminal" };
     case "w":
       return { type: "closeTerminal" };
+    case ",":
+      return { type: "cheatsheet" };
   }
   if (/^[1-9]$/.test(e.key)) return { type: "selectTab", index: Number(e.key) - 1 };
   return undefined;

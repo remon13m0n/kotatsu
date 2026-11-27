@@ -1235,3 +1235,14 @@ body,
   box-sizing: border-box;
   object-fit: contain;
 }
+
+.cheatsheet {
+  padding: 16px 20px;
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  background: var(--bg-raised);
+  color: var(--fg);
+}
+.cheatsheet::backdrop { background: rgb(0 0 0 / 0.5); }
+.cheatsheet td { padding: 3px 12px 3px 0; }
+.cheatsheet kbd { font-family: inherit; color: var(--chara-soft); }

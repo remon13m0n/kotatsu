@@ -11,7 +11,7 @@ import { CHARACTER, GREETINGS, PLAIN_GREETINGS } from "./character";
 import { parseStatus, parseWorktrees, worktreeOf, type Worktree } from "./git";
 import { imageType } from "./files";
 import { gitDiff, gitShow, gitStatus, gitWorktrees, onExplainerUpdate, readProjectFile, readProjectImage, readText, onStatus, installedAgents, ptySpawnAgent, setAutoZukai, zukaiLastReply } from "./ipc";
-import { shortcutOf, type Shortcut } from "./shortcuts";
+import { CHEATSHEET, shortcutOf, type Shortcut } from "./shortcuts";
 import {
   AGENTS,
   type Agent,
@@ -126,6 +126,7 @@ function App() {
   const [paneTab, setPaneTab] = useState<PaneTab>("zukai");
   // 長い返答のたびに Haiku の利用分が増えるので、起動するたびに切った状態から始める
   const [autoZukai, setAutoZukaiState] = useState(false);
+  const cheatsheet = useRef<HTMLDialogElement>(null);
   const [explainers, setExplainers] = useState<Record<PtyId, string>>({});
   // 書いている途中で閉じたペインを、続きが届くたびに開き直さないよう、開くのは書き始めの 1 回だけにする
   const streaming = useRef(new Set<PtyId>());
@@ -320,6 +321,10 @@ function App() {
       case "selectProject": {
         const project = projects[shortcut.index];
         return project ? focusProject(project.dir) : undefined;
+      }
+      case "cheatsheet": {
+        const dialog = cheatsheet.current;
+        return dialog?.open ? dialog.close() : dialog?.showModal();
       }
     }
   }
@@ -716,6 +721,18 @@ function App() {
           />
         )}
       </div>
+      <dialog ref={cheatsheet} className="cheatsheet">
+        <table>
+          <tbody>
+            {CHEATSHEET.map(([keys, action]) => (
+              <tr key={keys}>
+                <td><kbd>{keys}</kbd></td>
+                <td>{action}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </dialog>
     </div>
   );
 }

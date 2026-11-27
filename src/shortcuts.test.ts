@@ -43,6 +43,10 @@ test("Cmd+O / Cmd+N / Cmd+W はそれぞれの操作になる", () => {
   assert.deepEqual(shortcutOf(key("w", { metaKey: true })), { type: "closeTerminal" });
 });
 
+test("Cmd+, はショートカット一覧の開閉になる", () => {
+  assert.deepEqual(shortcutOf(key(",", { metaKey: true })), { type: "cheatsheet" });
+});
+
 test("Cmd+Ctrl+W / G / E はサイドバーのワークスペース・Git・ファイルのタブを指す", () => {
   const mods = { metaKey: true, ctrlKey: true };
   assert.deepEqual(shortcutOf(key("w", mods, "KeyW")), { type: "sidebarTab", tab: "projects" });
