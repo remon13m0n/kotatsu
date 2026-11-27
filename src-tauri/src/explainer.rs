@@ -9,7 +9,7 @@ use serde::Serialize;
 use serde_json::Value;
 use tauri::{AppHandle, Emitter, State};
 
-// 作業中の claude と同じモデルだと図解に 1 分ほどかかるため、速さを優先する
+// 作業用のモデルだと図解に 1 分ほどかかるため、速さを優先する
 const ZUKAI_MODEL: &str = "haiku";
 // ponytail: 「長い返答」を文字数だけで決めている。コードブロックばかりの返答まで図解されるのが気になったら本文だけ数える
 const ZUKAI_MIN_CHARS: usize = 1000;
@@ -60,7 +60,7 @@ impl Zukai {
         self.sessions.lock().unwrap().get(&id).is_some_and(|s| s.generation == generation)
     }
 
-    // 閉じた claude の図解を作り続けて、使われない Haiku の分を払わないようにする
+    // 閉じたセッションの図解を作り続けて、使われない Haiku の分を払わないようにする
     pub fn forget(&self, id: u32) {
         self.closed.lock().unwrap().insert(id);
         self.sessions.lock().unwrap().remove(&id);
@@ -76,7 +76,7 @@ pub fn set_auto_zukai(zukai: State<'_, ZukaiState>, on: bool) {
     zukai.0.auto.store(on, Ordering::Relaxed);
 }
 
-// 長さは問わない。図解がまだ無い claude で、ユーザーが自分で頼んだときに呼ぶため
+// 長さは問わない。図解がまだ無いセッションで、ユーザーが自分で頼んだときに呼ぶため
 #[tauri::command]
 pub fn zukai_last_reply(app: AppHandle, zukai: State<'_, ZukaiState>, id: u32) {
     if let Some(message) = zukai.0.with_session(id, |s| s.last_reply.clone()) {
@@ -130,7 +130,7 @@ fn escape(text: &str) -> String {
     text.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;")
 }
 
-// 作業中の claude に続けて図解させると、終わるまで次の指示を出せず、HTML の分だけ文脈も膨らむ。別の claude に裏で作らせる
+// 作業中のセッションに続けて図解させると、終わるまで次の指示を出せず、HTML の分だけ文脈も膨らむ。別の claude に裏で作らせる
 fn generate(app: AppHandle, zukai: Arc<Zukai>, id: u32, message: String) {
     let generation = zukai.begin(id);
     std::thread::spawn(move || {

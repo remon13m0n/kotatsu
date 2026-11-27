@@ -689,7 +689,6 @@ body,
   color: var(--chara);
 }
 
-
 .sidebar-heading {
   margin: 0;
   padding: 12px 8px 8px;
@@ -1077,7 +1076,7 @@ body,
   overflow: hidden;
 }
 
-.claude-area {
+.agent-area {
   position: relative;
   flex: 1;
   min-height: 0;

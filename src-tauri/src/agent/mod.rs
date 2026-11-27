@@ -2,7 +2,6 @@ mod claude;
 mod codex;
 
 use std::path::Path;
-use std::time::{SystemTime, UNIX_EPOCH};
 
 use portable_pty::CommandBuilder;
 use serde::{Deserialize, Serialize};
@@ -55,8 +54,4 @@ pub fn installed_agents() -> Vec<Agent> {
         .into_iter()
         .filter(|a| std::env::split_paths(&path).any(|dir| dir.join(a.name()).is_file()))
         .collect()
-}
-
-fn now_ms() -> u64 {
-    SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_millis() as u64)
 }

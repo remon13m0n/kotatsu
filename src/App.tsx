@@ -89,15 +89,15 @@ function App() {
   // 残っている state の key と重なる。state と一緒に保持される ref に置く
   const nextKey = useRef(0);
   const [projects, setProjects] = useState<Project[]>([]);
-  // claude を全部閉じてもプロジェクトに留まれるよう、選択中の claude とは別に持つ
+  // セッションを全部閉じてもプロジェクトに留まれるよう、選択中のセッションとは別に持つ
   const [chosenDir, setCurrentDir] = useState<string>();
   const [sessions, setSessions] = useState<AgentSession[]>([]);
   const [chosenKey, setSelected] = useState<number>();
-  const [claudeIds, setClaudeIds] = useState<Record<number, PtyId>>({});
+  const [ptyIds, setPtyIds] = useState<Record<number, PtyId>>({});
   const [titles, setTitles] = useState<Record<number, string>>({});
   const [statuses, setStatuses] = useState<Record<PtyId, CharacterStatus>>({});
   const [lastLines, setLastLines] = useState<Record<PtyId, string>>({});
-  // 選んだだけで既読にすると、別のアプリを見ている間に選択中の claude が終わっても気づけないため、ターミナルを触るまで残す
+  // 選んだだけで既読にすると、別のアプリを見ている間に選択中のセッションが終わっても気づけないため、ターミナルを触るまで残す
   const [unread, setUnread] = useState<Record<PtyId, boolean>>({});
 
   const [shells, setShells] = useState<Session[]>([]);
@@ -108,7 +108,7 @@ function App() {
   const [portraitStyle, setPortraitStyle] = useState<PortraitStyle>(() =>
     loadSetting(STYLE_KEY, ["illust", "kaomoji"], "illust"),
   );
-  // 性能が気になる作業ではキャラを外せるよう、新しく開く claude にペルソナを付けるかを選べる
+  // 性能が気になる作業ではキャラを外せるよう、新しく開くセッションにペルソナを付けるかを選べる
   const [persona, setPersona] = useState(() => loadSetting(PERSONA_KEY, ["on", "off"], "off") === "on");
   const [savedAgent, setSavedAgent] = useState<Agent>(() => loadSetting(AGENT_KEY, AGENTS, "claude"));
   const [installed, setInstalled] = useState<Agent[]>([]);
@@ -129,7 +129,7 @@ function App() {
   const [explainers, setExplainers] = useState<Record<PtyId, string>>({});
   // 書いている途中で閉じたペインを、続きが届くたびに開き直さないよう、開くのは書き始めの 1 回だけにする
   const streaming = useRef(new Set<PtyId>());
-  // 閉じたあとに届く停止の通知や図解で、消した記録が作り直されないよう、開いている claude の分だけ受け付ける
+  // 閉じたあとに届く停止の通知や図解で、消した記録が作り直されないよう、開いているセッションの分だけ受け付ける
   const liveIds = useRef(new Set<PtyId>());
 
   // 閉じたものを指したままにならないよう、選択は描画のたびに今の一覧から決める。
@@ -156,7 +156,7 @@ function App() {
       ? { ...currentProject, dir: viewDir, name: viewDir.slice(viewDir.lastIndexOf("/") + 1) }
       : currentProject;
   const fileView = viewDir === undefined ? undefined : fileViews[viewDir];
-  const selectedId = selected === undefined ? undefined : claudeIds[selected];
+  const selectedId = selected === undefined ? undefined : ptyIds[selected];
   const rawStatus = selectedId === undefined ? undefined : statuses[selectedId];
   const selectedStatus = rawStatus && settle(rawStatus, selected === undefined ? undefined : titles[selected]);
   const gitState = usePoll(viewDir, gitStatus, gitTick);
@@ -172,7 +172,7 @@ function App() {
     }
     // 異常終了はエラーを読めるよう残し、/exit などで正常に終えたものだけ閉じる
     if (status.kind === "dead" && status.exitCode === 0) {
-      const exited = sessions.find((s) => claudeIds[s.key] === id);
+      const exited = sessions.find((s) => ptyIds[s.key] === id);
       if (exited) removeSessions([exited]);
     }
   });
@@ -352,7 +352,7 @@ function App() {
   function selectSession(key: number, dir = sessions.find((s) => s.key === key)?.dir) {
     setSelected(key);
     setPanelFocused(false);
-    const id = claudeIds[key];
+    const id = ptyIds[key];
     if (id !== undefined) setUnread((prev) => ({ ...prev, [id]: false }));
     if (dir === undefined) return;
     setCurrentDir(dir);
@@ -380,7 +380,7 @@ function App() {
 
   function isBusy(targets: Session[]): boolean {
     return targets.some((s) => {
-      const id = claudeIds[s.key];
+      const id = ptyIds[s.key];
       const status = id === undefined ? undefined : statuses[id];
       return status !== undefined && BUSY.has(status.kind);
     });
@@ -405,7 +405,7 @@ function App() {
     };
   }
 
-  // 作業中の claude を閉じると作業が止まるので、そのときだけ確認する
+  // 作業中のセッションを閉じると作業が止まるので、そのときだけ確認する
   async function confirmBusy(targets: Session[], what: string): Promise<boolean> {
     if (!isBusy(targets)) return true;
     return confirm(`作業中のセッションがあります。閉じると作業が止まります。${what}を閉じますか？`, {
@@ -414,11 +414,11 @@ function App() {
     });
   }
 
-  // 閉じた claude の状態や図解の HTML を残し続けると、長く使うほどメモリが増える
+  // 閉じたセッションの状態や図解の HTML を残し続けると、長く使うほどメモリが増える
   function forget(closed: Session[]) {
     const keys = closed.map((s) => s.key);
-    const ids = keys.map((key) => claudeIds[key]).filter((id) => id !== undefined);
-    setClaudeIds((prev) => without(prev, keys));
+    const ids = keys.map((key) => ptyIds[key]).filter((id) => id !== undefined);
+    setPtyIds((prev) => without(prev, keys));
     setTitles((prev) => without(prev, keys));
     setStatuses((prev) => without(prev, ids));
     setLastLines((prev) => without(prev, ids));
@@ -430,7 +430,7 @@ function App() {
     }
   }
 
-  // 確認ダイアログを待つ間に別の claude が閉じられていても、それを戻してしまわないよう最新の一覧から外す
+  // 確認ダイアログを待つ間に別のセッションが閉じられていても、それを戻してしまわないよう最新の一覧から外す
   function removeSessions(closed: Session[]) {
     const keys = new Set(closed.map((s) => s.key));
     setSessions((prev) => prev.filter((s) => !keys.has(s.key)));
@@ -501,7 +501,7 @@ function App() {
   function toggleAutoZukai() {
     setAutoZukaiState(!autoZukai);
     void setAutoZukai(!autoZukai);
-    // オンにしても次の長い返答までは何も出ないので、選んでいる claude に図解が無ければ直前の返答から作る
+    // オンにしても次の長い返答までは何も出ないので、選んでいるセッションに図解が無ければ直前の返答から作る
     if (autoZukai || selectedId === undefined) return;
     if (explainers[selectedId] === undefined) void zukaiLastReply(selectedId);
   }
@@ -516,7 +516,7 @@ function App() {
     sessions: sessions
       .filter((s) => s.dir === p.dir)
       .map((s) => {
-        const id = claudeIds[s.key];
+        const id = ptyIds[s.key];
         const status = settle((id !== undefined && statuses[id]) || IDLE, titles[s.key]);
         const isUnread = status.kind === "done" && id !== undefined && unread[id] === true;
         return { key: s.key, label: sessionLabel(s, titles[s.key]), status, unread: isUnread, agent: s.agent };
@@ -651,7 +651,7 @@ function App() {
           />
         </Sidebar>
         <main className="main">
-          <div className="claude-area">
+          <div className="agent-area">
             {projects.length === 0 && (
               <p className="empty">「+ ワークスペースを開く」（Cmd+O）でフォルダを選ぶと、{persona ? CHARACTER : agent} が手伝います。</p>
             )}
@@ -667,7 +667,7 @@ function App() {
                 spawn={ptySpawnAgent(s.dir, s.agent, s.persona)}
                 onSpawn={(id) => {
                   liveIds.current.add(id);
-                  setClaudeIds((prev) => ({ ...prev, [s.key]: id }));
+                  setPtyIds((prev) => ({ ...prev, [s.key]: id }));
                 }}
                 onTitle={(t) => setTitles((prev) => ({ ...prev, [s.key]: t }))}
                 onFocus={() => setPanelFocused(false)}

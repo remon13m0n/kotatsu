@@ -25,7 +25,7 @@ pub fn configure(cmd: &mut CommandBuilder, hook_url: &str, persona: Option<&Path
     if let Some(file) = persona {
         let text = std::fs::read_to_string(file).map_err(|e| format!("{}: {e}", file.display()))?;
         cmd.arg("-c");
-        // model_instructions_file は codex 本来の指示を丸ごと置き換えてしまうので、追記になるこちらを使う
+        // model_instructions_file は codex 本来の指示を丸ごと置き換えるので、こちらを使う。ユーザーが config.toml に書いた developer_instructions はこの値で上書きされる
         cmd.arg(format!("developer_instructions={}", toml_string(&text)));
     }
     Ok(())

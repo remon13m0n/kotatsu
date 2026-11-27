@@ -1,9 +1,9 @@
 use std::path::Path;
+use std::time::{SystemTime, UNIX_EPOCH};
 
 use portable_pty::CommandBuilder;
 use serde_json::{Value, json};
 
-use super::now_ms;
 use crate::hook_server::CharacterStatus;
 
 // -n を付けるとタイトルがその名前に固定され、作業内容の要約で claude を見分けられなくなる
@@ -52,6 +52,10 @@ fn summarize(tool_input: &Value) -> String {
         .find_map(|key| tool_input[*key].as_str())
         .unwrap_or_default()
         .to_string()
+}
+
+fn now_ms() -> u64 {
+    SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_millis() as u64)
 }
 
 #[cfg(test)]
