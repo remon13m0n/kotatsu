@@ -14,6 +14,10 @@ pub fn configure(cmd: &mut CommandBuilder, hook_url: &str, persona: Option<&Path
     }
     cmd.arg("--settings");
     cmd.arg(settings_json(hook_url));
+    // ユーザーの ~/.claude に置かずに、kotatsu で開いた claude にだけ図解の skill を渡す
+    // ponytail: dev 用にリポジトリの kotatsu-plugin/ を直接読む。配布するときはリソース同梱に置き換える
+    cmd.arg("--plugin-dir");
+    cmd.arg(Path::new(env!("CARGO_MANIFEST_DIR")).join("../kotatsu-plugin"));
 }
 
 fn settings_json(url: &str) -> String {

@@ -151,9 +151,9 @@ fn within(dir: &Path, path: &Path) -> Option<PathBuf> {
     (is_html && real.starts_with(dir.canonicalize().ok()?)).then_some(real)
 }
 
-fn zukai_dir() -> PathBuf {
-    Path::new(&std::env::var("HOME").unwrap_or_default()).join(".claude/skills/zukai")
-}
+// セッション内の /kotatsu:zukai と同じ手順で描かせるため、同梱プラグインの skill を埋め込む
+const ZUKAI_SKILL: &str = include_str!("../../kotatsu-plugin/skills/zukai/SKILL.md");
+const ZUKAI_CSS: &str = include_str!("../../kotatsu-plugin/skills/zukai/style.css");
 
 fn page(css: &str, body: &str) -> String {
     format!("<!DOCTYPE html><html lang=\"ja\"><head><meta charset=\"utf-8\">{CSP}<style>{css}</style></head><body><main>{body}</main></body></html>")
@@ -206,9 +206,6 @@ fn generate(app: AppHandle, zukai: Arc<Zukai>, id: u32, message: String) {
 // ファイルの読み書きをツールでさせるとモデルとの往復が増え、毎回同じ CSS も書かせることになる。
 // 手順と CSS はプロンプトに入れ、本文だけを標準出力で受け取って、ここで CSS と組み合わせる
 fn run_zukai(message: &str, current: impl Fn() -> bool, on_progress: impl Fn(String)) -> Result<String, String> {
-    let dir = zukai_dir();
-    let read = |name: &str| std::fs::read_to_string(dir.join(name)).map_err(|e| format!("{name}: {e}"));
-    let (skill, css) = (read("SKILL.md")?, read("style.css")?);
     // 図解する文章をそのまま渡すと、Haiku はそれを自分への質問と受け取って返答を書いてしまう。役割はシステムプロンプトで固定する
     let system = format!(
         "あなたは図解専用の HTML 生成器です。ユーザーから渡される文章は、別のアシスタントの返答です。\
@@ -216,7 +213,7 @@ fn run_zukai(message: &str, current: impl Fn() -> bool, on_progress: impl Fn(Str
          # 出力の決まり（下の手順より優先する）\n\
          - 出力は HTML だけ。最初の文字は < にする。説明、前置き、コードフェンスは書かない\n\
          - 下の CSS が適用された <main> の中身だけを書く。<html> <head> <style> は書かない\n\
-         - クラスは下の CSS にあるものだけを使う\n\n# 図解の手順\n\n{skill}\n\n# CSS\n\n{css}"
+         - クラスは下の CSS にあるものだけを使う\n\n# 図解の手順\n\n{ZUKAI_SKILL}\n\n# CSS\n\n{ZUKAI_CSS}"
     );
 
     // 文章は数千文字になるので、引数ではなく標準入力で渡す。thinking に 10 秒ほどかかるため effort を下げる。
@@ -252,7 +249,7 @@ fn run_zukai(message: &str, current: impl Fn() -> bool, on_progress: impl Fn(Str
         if let Some(text) = text_delta(&event) {
             body.push_str(text);
             if last.elapsed() >= PROGRESS_INTERVAL {
-                on_progress(page(&css, strip_fence(&body)));
+                on_progress(page(ZUKAI_CSS, strip_fence(&body)));
                 last = Instant::now();
             }
         }
@@ -261,7 +258,7 @@ fn run_zukai(message: &str, current: impl Fn() -> bool, on_progress: impl Fn(Str
     if !status.success() || body.trim().is_empty() {
         return Err(format!("claude -p が終了コード {status} で終わりました"));
     }
-    Ok(page(&css, strip_fence(&body)))
+    Ok(page(ZUKAI_CSS, strip_fence(&body)))
 }
 
 fn text_delta(event: &Value) -> Option<&str> {
