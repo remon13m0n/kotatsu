@@ -25,6 +25,20 @@
   --group-4: #6FD3C7;
 }
 
+/* OS のフォントに任せると日本語が英数字の 2 文字分にならず、ターミナルでは字の間が空き、コードや diff では列がずれる。
+   どの OS でも同じ幅になるよう、日本語入りの等幅フォントを同梱する */
+@font-face {
+  font-family: "Firge Console";
+  src: url("./fonts/FirgeConsole-Regular.ttf") format("truetype");
+  font-weight: 400;
+}
+
+@font-face {
+  font-family: "Firge Console";
+  src: url("./fonts/FirgeConsole-Bold.ttf") format("truetype");
+  font-weight: 700;
+}
+
 html,
 body,
 #root {
@@ -32,7 +46,7 @@ body,
   height: 100%;
   background: var(--bg);
   color: var(--fg);
-  font-family: Menlo, "Hiragino Sans", monospace;
+  font-family: "Firge Console", monospace;
   font-size: 13px;
   /* .app だけに付けると、部品のない余白を押したときに選択の起点が body になり、範囲が画面全体に広がる */
   -webkit-user-select: none;
@@ -200,7 +214,7 @@ body,
   min-height: 0;
   overflow: auto;
   background: var(--bg);
-  font: 12px/1.5 Menlo, monospace;
+  font: 12px/1.5 "Firge Console", monospace;
 }
 
 .code {

@@ -8,6 +8,9 @@ import { findLinks } from "../links";
 import { shortcutOf } from "../shortcuts";
 import type { PtyId } from "../types";
 
+// App.css の @font-face で同梱しているフォント
+const FONT = '"Firge Console", monospace';
+
 // 日本語などの全角文字は 2 マス使うため、文字列の位置とマスの位置がずれる。文字ごとにマスの位置を覚えておく
 function cellText(line: IBufferLine): { text: string; cols: number[] } {
   let text = "";
@@ -68,7 +71,7 @@ export function Terminal({ dir, spawn, onSpawn, onTitle, onFocus, onTouch, activ
 
     const term = new XTerm({
       scrollback: 5000,
-      fontFamily: "Menlo, monospace",
+      fontFamily: FONT,
       fontSize: 13,
       theme: { background: getComputedStyle(el).getPropertyValue("--bg") },
       // 既定では確認を出して window.open するが、Tauri の WebView では外部ブラウザもファイルも開けない
@@ -99,6 +102,17 @@ export function Terminal({ dir, spawn, onSpawn, onTitle, onFocus, onTouch, activ
     term.open(el);
     fit.fit();
     termRef.current = term;
+    // xterm は open の時点でマス目の幅を測るので、同梱フォントの読み込みが間に合わないと予備のフォントの幅で固まり、日本語の字の間が空く。
+    // 読み込みが落ち着いてから測り直させる。同じ値の代入は無視されるので、いったん別の値を挟む
+    let disposed = false;
+    void document.fonts.load(`13px ${FONT}`).then(() => document.fonts.ready).then(() =>
+      requestAnimationFrame(() => {
+        if (disposed) return;
+        term.options.fontFamily = "monospace";
+        term.options.fontFamily = FONT;
+        fit.fit();
+      }),
+    );
 
     // spawn は非同期なので、解除が先に走っても PTY を取り残さないよう Promise ごと持つ
     // 起動に失敗したら理由をターミナルに出し、以降の入力やリサイズは送らない。
@@ -162,6 +176,7 @@ export function Terminal({ dir, spawn, onSpawn, onTitle, onFocus, onTouch, activ
     observer.observe(el);
 
     return () => {
+      disposed = true;
       observer.disconnect();
       el.removeEventListener("focusin", handleFocus);
       el.removeEventListener("mouseup", handleMouseUp);
