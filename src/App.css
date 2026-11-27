@@ -34,12 +34,26 @@ body,
   color: var(--fg);
   font-family: Menlo, "Hiragino Sans", monospace;
   font-size: 13px;
+  /* .app だけに付けると、部品のない余白を押したときに選択の起点が body になり、範囲が画面全体に広がる */
+  -webkit-user-select: none;
+  user-select: none;
 }
 
 .app {
   display: flex;
   flex-direction: column;
   height: 100%;
+}
+
+/* 押して使う部品の文字がドラッグで選択されないよう全体を止め、コピーしたくなる文字だけ戻す */
+.app input,
+.app textarea,
+.code-body,
+.diff,
+.git-error,
+.git-graph {
+  -webkit-user-select: text;
+  user-select: text;
 }
 
 .app-body {
@@ -207,6 +221,7 @@ body,
   text-align: right;
   color: var(--fg-muted);
   background: var(--bg);
+  -webkit-user-select: none;
   user-select: none;
 }
 
@@ -251,6 +266,7 @@ body,
   padding-right: 4px;
   text-align: right;
   color: var(--fg-muted);
+  -webkit-user-select: none;
   user-select: none;
 }
 
@@ -258,6 +274,7 @@ body,
   flex: none;
   width: 2ch;
   text-align: center;
+  -webkit-user-select: none;
   user-select: none;
 }
 
