@@ -689,14 +689,6 @@ body,
   color: var(--chara);
 }
 
-.tag {
-  flex-shrink: 0;
-  padding: 0 6px;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  color: var(--fg-muted);
-  font-size: 11px;
-}
 
 .sidebar-heading {
   margin: 0;
@@ -1027,9 +1019,13 @@ body,
 }
 
 .portrait-name {
-  color: var(--chara);
+  color: var(--fg-muted);
   font-weight: 700;
   font-size: 13px;
+}
+
+.portrait-name[data-persona="true"] {
+  color: var(--chara);
 }
 
 @keyframes bob {

@@ -7,7 +7,7 @@ import { Portrait, type PortraitStyle } from "./components/Portrait";
 import { ShellPanel } from "./components/ShellPanel";
 import { Sidebar, type GroupView, type SidebarTab } from "./components/Sidebar";
 import { Terminal } from "./components/Terminal";
-import { CHARACTER, GREETINGS } from "./character";
+import { CHARACTER, GREETINGS, PLAIN_GREETINGS } from "./character";
 import { parseStatus, parseWorktrees, worktreeOf, type Worktree } from "./git";
 import { imageType } from "./files";
 import { gitDiff, gitShow, gitStatus, gitWorktrees, onExplainerUpdate, readProjectFile, readProjectImage, readText, onStatus, ptySpawnClaude, setAutoZukai, zukaiLastReply } from "./ipc";
@@ -96,7 +96,7 @@ function App() {
     loadSetting(STYLE_KEY, ["illust", "kaomoji"], "illust"),
   );
   // 性能が気になる作業ではキャラを外せるよう、新しく開く claude にペルソナを付けるかを選べる
-  const [persona, setPersona] = useState(() => loadSetting(PERSONA_KEY, ["on", "off"], "on") === "on");
+  const [persona, setPersona] = useState(() => loadSetting(PERSONA_KEY, ["on", "off"], "off") === "on");
   const [sidebarTab, setSidebarTab] = useState<SidebarTab>("projects");
   // ステージやコミットのあと、次のポーリングを待たずに読み直すためのきっかけ
   const [gitTick, setGitTick] = useState(0);
@@ -494,11 +494,14 @@ function App() {
         const id = claudeIds[s.key];
         const status = settle((id !== undefined && statuses[id]) || IDLE, titles[s.key]);
         const isUnread = status.kind === "done" && id !== undefined && unread[id] === true;
-        return { key: s.key, label: sessionLabel(s, titles[s.key]), status, unread: isUnread, persona: s.persona };
+        return { key: s.key, label: sessionLabel(s, titles[s.key]), status, unread: isUnread };
       }),
   }));
 
-  const greeting = projects.length === 0 ? GREETINGS.first : GREETINGS.idle;
+  // セッションを選んでいないときは、これから開くセッションに付くかどうかで出し分ける
+  const portraitPersona = mine.find((s) => s.key === selected)?.persona ?? persona;
+  const greetings = portraitPersona ? GREETINGS : PLAIN_GREETINGS;
+  const greeting = projects.length === 0 ? greetings.first : greetings.idle;
 
   // 開いたフォルダがどの worktree か分からないと、どれを選んでも表示がずれるので出さない
   // 同じブランチは 2 つの worktree に出せないので、名前が重なりうる detached だけフォルダ名を添える
@@ -612,7 +615,7 @@ function App() {
         >
           <Portrait
             status={selectedStatus ?? IDLE}
-            project={currentProject?.name}
+            persona={portraitPersona}
             line={(selectedId !== undefined && lastLines[selectedId]) || greeting}
             style={portraitStyle}
             onToggleStyle={toggleStyle}
@@ -621,7 +624,7 @@ function App() {
         <main className="main">
           <div className="claude-area">
             {projects.length === 0 && (
-              <p className="empty">「+ ワークスペースを開く」（Cmd+O）でフォルダを選ぶと、{CHARACTER} が手伝います。</p>
+              <p className="empty">「+ ワークスペースを開く」（Cmd+O）でフォルダを選ぶと、{persona ? CHARACTER : "claude"} が手伝います。</p>
             )}
             {currentProject && selected === undefined && (
               <p className="empty">

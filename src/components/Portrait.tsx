@@ -67,20 +67,21 @@ function bubbleText(line: string): string {
 
 type Props = {
   status: CharacterStatus;
-  project?: string;
+  persona: boolean;
   line?: string;
   style: PortraitStyle;
   onToggleStyle: () => void;
 };
 
-export function Portrait({ status, project, line, style, onToggleStyle }: Props) {
+export function Portrait({ status, persona, line, style, onToggleStyle }: Props) {
+  const name = persona ? CHARACTER : "claude";
   const base = `../../characters/${CHARACTER}_${status.kind}`;
   const file = `${CHARACTER}_${status.kind}.png`;
   const face = useFace(status.kind);
   const src = style === "illust" ? (IMAGES[`${base}.png`] ?? IMAGES[`${base}.svg`]) : undefined;
 
   return (
-    <figure className="portrait" data-kind={status.kind} aria-label={`${CHARACTER} の立ち絵`}>
+    <figure className="portrait" data-kind={status.kind} aria-label={`${name} の立ち絵`}>
       {src ? (
         <img className="portrait-image" src={src} alt="" />
       ) : (
@@ -95,11 +96,10 @@ export function Portrait({ status, project, line, style, onToggleStyle }: Props)
         </p>
       )}
       <figcaption className="portrait-caption">
-        <span className="portrait-name">{CHARACTER}</span>
-        <span>
-          {project && `${project} · `}
-          {LABELS[status.kind]}
+        <span className="portrait-name" data-persona={persona}>
+          {name}
         </span>
+        <span>{LABELS[status.kind]}</span>
         <button type="button" className="portrait-style" onClick={onToggleStyle}>
           {style === "illust" ? "顔文字にする" : "立ち絵にする"}
         </button>

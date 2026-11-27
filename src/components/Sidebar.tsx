@@ -8,7 +8,6 @@ export type SessionView = {
   label: string;
   status: CharacterStatus;
   unread: boolean;
-  persona: boolean;
 };
 export type GroupView = Project & { sessions: SessionView[] };
 export type SidebarTab = "projects" | "git" | "files";
@@ -215,7 +214,6 @@ export function Sidebar({
                           <span className="session-body">
                             <span className="session-head">
                               <span className="session-label">{s.label}</span>
-                              {!s.persona && <span className="tag">キャラなし</span>}
                               {s.unread && <span className="badge" role="img" aria-label="完了" title="完了">✓</span>}
                             </span>
                             <span className="session-status">{statusLabel(s.status, now)}</span>
