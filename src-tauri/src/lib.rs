@@ -7,12 +7,15 @@ mod pty;
 
 use std::sync::Arc;
 
+#[cfg(target_os = "macos")]
 use tauri::menu::{Menu, PredefinedMenuItem, Submenu};
-use tauri::{AppHandle, Manager};
+use tauri::Manager;
 
 // 既定メニューの「ウインドウを閉じる」が Cmd+W を先に奪うため、それだけ抜いたメニューを使う。
 // 編集メニューを残すのは、xterm へのコピー＆ペーストがこのメニュー経由で届くから
-fn menu(app: &AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
+// Linux と Windows ではウインドウの中にメニューバーとして出てしまい、コピー＆ペーストもメニューを通らないので macOS だけにする
+#[cfg(target_os = "macos")]
+fn menu(app: &tauri::AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
     Menu::with_items(
         app,
         &[
@@ -78,7 +81,10 @@ fn inherit_login_path() {
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     inherit_login_path();
-    tauri::Builder::default()
+    let builder = tauri::Builder::default();
+    #[cfg(target_os = "macos")]
+    let builder = builder.menu(menu);
+    builder
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_clipboard_manager::init())
         .plugin(tauri_plugin_dialog::init())
@@ -94,7 +100,6 @@ pub fn run() {
                 })
                 .build(),
         )
-        .menu(menu)
         .manage(pty::Ptys::default())
         .setup(|app| {
             let zukai = Arc::new(explainer::Zukai::default());
