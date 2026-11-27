@@ -388,7 +388,7 @@ function App() {
 
   function closeTarget(): { message: string; close: () => void } | undefined {
     if (currentDir === undefined) return;
-    const warn = (targets: Session[]) => (isBusy(targets) ? "作業中の claude があり、閉じると作業が止まります。" : "");
+    const warn = (targets: Session[]) => (isBusy(targets) ? "作業中のセッションがあり、閉じると作業が止まります。" : "");
     if (panelFocused) {
       const shell = shells.find((s) => s.key === activeShell[currentDir]);
       if (!shell) return;
@@ -408,7 +408,7 @@ function App() {
   // 作業中の claude を閉じると作業が止まるので、そのときだけ確認する
   async function confirmBusy(targets: Session[], what: string): Promise<boolean> {
     if (!isBusy(targets)) return true;
-    return confirm(`作業中の claude があります。閉じると作業が止まります。${what}を閉じますか？`, {
+    return confirm(`作業中のセッションがあります。閉じると作業が止まります。${what}を閉じますか？`, {
       title: `${what}を閉じる`,
       kind: "warning",
     });

@@ -119,7 +119,7 @@ export function ExplainerPane({ html, file, tab, color, onTab, onCloseFile, onCl
       {shown ? (
         <FileBody file={shown} preview={markdown && preview} />
       ) : html === undefined ? (
-        <p className="explainer-empty">この claude の図解はまだありません。上の「自動図解」をオンにすると作れます。</p>
+        <p className="explainer-empty">このセッションの図解はまだありません。上の「自動図解」をオンにすると作れます。</p>
       ) : (
         // 図解は claude が書いた HTML なので、スクリプトも親画面への手出しも許さない
         <iframe className="explainer-frame" title="図解" sandbox="" srcDoc={html} />

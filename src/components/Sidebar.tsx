@@ -171,7 +171,7 @@ export function Sidebar({
               type="button"
               className="persona-toggle"
               aria-pressed={persona}
-              title="これから開く claude にキャラクターを付けるか"
+              title="これから開くセッションにキャラクターを付けるか"
               onClick={onTogglePersona}
             >
               キャラ {persona ? "オン" : "オフ"}
@@ -216,7 +216,7 @@ export function Sidebar({
                           // WebView の既定のメニューは調べる・翻訳などしか出ず、閉じる操作を足せないのでネイティブのメニューに差し替える
                           onContextMenu={(e) => {
                             e.preventDefault();
-                            Menu.new({ items: [{ text: "claude を閉じる", action: () => onCloseSession(s.key) }] })
+                            Menu.new({ items: [{ text: `${s.agent} を閉じる`, action: () => onCloseSession(s.key) }] })
                               .then((m) => m.popup())
                               .catch((err: unknown) => console.error("メニューを開けませんでした", err));
                           }}

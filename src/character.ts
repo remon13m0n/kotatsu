@@ -6,6 +6,6 @@ export const GREETINGS = {
 };
 
 export const PLAIN_GREETINGS: typeof GREETINGS = {
-  first: "ワークスペースを開くと、claude と作業を始められます",
+  first: "ワークスペースを開くと、作業を始められます",
   idle: "指示を待っています",
 };
