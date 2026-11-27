@@ -61,8 +61,7 @@ fn menu(app: &AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
 // 呼び出し側ごとに場所を探すのではなく、ログインシェルの PATH を起動時に一度だけ取り込む。
 // -i も付けるのは、PATH を .zshrc で通している人が多いため。.zshrc の出力が混ざってもいいよう印で挟んで取り出す
 fn inherit_login_path() {
-    let shell = std::env::var("SHELL").unwrap_or_else(|_| "/bin/zsh".to_owned());
-    let Ok(out) = std::process::Command::new(shell)
+    let Ok(out) = std::process::Command::new(pty::user_shell())
         .args(["-ilc", "printf '__KOTATSU_PATH__%s__KOTATSU_PATH__' \"$PATH\""])
         .stdin(std::process::Stdio::null())
         .output()

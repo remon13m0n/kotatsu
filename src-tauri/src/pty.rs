@@ -150,6 +150,13 @@ pub fn pty_spawn(
     Ok(id)
 }
 
+// SHELL がない・実行できないときは OS のユーザー情報のシェル、それもだめなら /bin/sh になる。
+// zsh 決め打ちにすると zsh のない Linux で起動できない。Windows では cmd.exe が返り、-ilc が通らない
+// shortcut: Unix 前提。Windows に対応するときにここと呼び出し側の -ilc を分岐する
+pub fn user_shell() -> String {
+    CommandBuilder::new_default_prog().get_shell()
+}
+
 #[tauri::command]
 pub fn pty_spawn_agent(
     app: AppHandle,
@@ -168,8 +175,7 @@ pub fn pty_spawn_agent(
     // claude を直接起動すると、PATH がアプリ起動時に / で取り込んだものに固まり、mise などがプロジェクトごとに切り替える
     // node のバージョンが効かない。プロジェクトのフォルダで対話ログインシェルを通し、.zshrc に PATH を決めさせる
     // ponytail: "$@" は sh 系の書き方なので fish では動かない。fish の人が使うなら $argv に分岐する
-    let shell = std::env::var("SHELL").unwrap_or_else(|_| "/bin/zsh".to_owned());
-    let mut cmd = CommandBuilder::new(shell);
+    let mut cmd = CommandBuilder::new(user_shell());
     // コマンド名を -c の文字列に埋め込むと、シェルの記号として解釈されうるので $0 で渡す
     cmd.args(["-ilc", "exec \"$0\" \"$@\"", agent.name()]);
     let persona = match character {
