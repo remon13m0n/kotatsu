@@ -198,7 +198,8 @@ pnpm install
 pnpm tauri dev                     # 開発版を起動する
 pnpm test                          # フロントのテスト
 (cd src-tauri && cargo test)       # Rust のテスト
-pnpm install-app                   # リリース版をビルドして /Applications に入れる
+pnpm install-app:mac               # macOS: リリース版をビルドして /Applications に入れる
+pnpm build-app:linux               # Linux: .deb と AppImage を src-tauri/target/release/bundle/ に作る
 ```
 
 ## 既知の制限
