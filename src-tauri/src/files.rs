@@ -1,4 +1,4 @@
-use std::io::{Read, Write};
+use std::io::Read;
 use std::path::{Component, Path, PathBuf};
 
 // "src/a.ts:12:3" のような行・列付きの指定を、ファイルの部分と行・列の部分に分ける
@@ -190,17 +190,9 @@ mod tests {
     }
 }
 
-// ネイティブのメニューから呼ぶとユーザー操作の外になり、WebKit が navigator.clipboard への書き込みを拒むので pbcopy に渡す
+// ネイティブのメニューから呼ぶとユーザー操作の外になり、WebKit が navigator.clipboard への書き込みを拒むので Rust 側で書く
 #[tauri::command]
-pub fn copy_text(text: String) -> Result<(), String> {
-    let mut child = std::process::Command::new("pbcopy")
-        // Finder から起動すると UTF-8 のロケールが渡らず、日本語のパスが化ける（pty.rs と同じ理由）
-        .env_remove("LC_ALL")
-        .env("LC_CTYPE", "UTF-8")
-        .stdin(std::process::Stdio::piped())
-        .spawn()
-        .map_err(|e| e.to_string())?;
-    child.stdin.take().ok_or("pbcopy の入力を開けませんでした")?.write_all(text.as_bytes()).map_err(|e| e.to_string())?;
-    child.wait().map_err(|e| e.to_string())?;
-    Ok(())
+pub fn copy_text(app: tauri::AppHandle, text: String) -> Result<(), String> {
+    use tauri_plugin_clipboard_manager::ClipboardExt;
+    app.clipboard().write_text(text).map_err(|e| e.to_string())
 }

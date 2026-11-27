@@ -81,6 +81,7 @@ pub fn run() {
     inherit_login_path();
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_clipboard_manager::init())
         .plugin(tauri_plugin_dialog::init())
         // 図解の iframe は sandbox でもリンクのクリックで自身を外部 URL へ移動でき、CSP では止められない。
         // 外部の URL は opener で既定のブラウザに渡すので、WebView 内の移動はアプリ自身と srcdoc だけに絞る
