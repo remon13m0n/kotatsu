@@ -11,6 +11,7 @@ use crate::explainer::{self, Zukai};
 #[derive(Serialize, Clone)]
 #[serde(tag = "kind", rename_all = "camelCase", rename_all_fields = "camelCase")]
 pub enum CharacterStatus {
+    Idle,
     Thinking { since: u64 },
     Working { tool: String, input: String },
     Waiting,

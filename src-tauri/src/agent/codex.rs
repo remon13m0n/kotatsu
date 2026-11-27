@@ -6,7 +6,7 @@ use serde_json::Value;
 use super::claude;
 use crate::hook_server::CharacterStatus;
 
-const EVENTS: [&str; 5] = ["UserPromptSubmit", "PreToolUse", "PostToolUse", "PermissionRequest", "Stop"];
+const EVENTS: [&str; 6] = ["UserPromptSubmit", "PreToolUse", "PostToolUse", "PermissionRequest", "Stop", "Interrupt"];
 
 // codex は承認した hook をコマンド文字列のハッシュで覚えるので、URL を埋め込むとセッションごとに承認し直しになる。
 // 文字列は固定にし、セッションごとに変わる URL は環境変数で渡す
@@ -44,6 +44,8 @@ fn toml_string(text: &str) -> String {
 pub fn to_status(hook: &Value) -> Option<CharacterStatus> {
     match hook["hook_event_name"].as_str()? {
         "PermissionRequest" => Some(CharacterStatus::Waiting),
+        // 中断すると Stop が来ないので、これを受けないと作業中のまま残る
+        "Interrupt" => Some(CharacterStatus::Idle),
         _ => claude::to_status(hook),
     }
 }
@@ -60,6 +62,11 @@ mod tests {
     #[test]
     fn permission_request_becomes_waiting() {
         assert_eq!(status_of(json!({ "hook_event_name": "PermissionRequest" })), Some(json!({ "kind": "waiting" })));
+    }
+
+    #[test]
+    fn interrupt_becomes_idle() {
+        assert_eq!(status_of(json!({ "hook_event_name": "Interrupt" })), Some(json!({ "kind": "idle" })));
     }
 
     #[test]
