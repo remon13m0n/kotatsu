@@ -1,6 +1,6 @@
 use std::collections::{HashMap, HashSet};
 use std::io::{BufRead, BufReader, Write};
-use std::process::{Command, Stdio};
+use std::process::Stdio;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
@@ -9,8 +9,8 @@ use serde::Serialize;
 use serde_json::Value;
 use tauri::{AppHandle, Emitter, State};
 
-// 作業用のモデルだと図解に 1 分ほどかかるため、速さを優先する
-const ZUKAI_MODEL: &str = "haiku";
+use crate::agent::Agent;
+
 // ponytail: 「長い返答」を文字数だけで決めている。コードブロックばかりの返答まで図解されるのが気になったら本文だけ数える
 const ZUKAI_MIN_CHARS: usize = 1000;
 // ponytail: 書き途中の HTML を丸ごと送り直すので、iframe が読み直されてスクロールが先頭に戻る。気になったら差分だけ送る
@@ -60,7 +60,7 @@ impl Zukai {
         self.sessions.lock().unwrap().get(&id).is_some_and(|s| s.generation == generation)
     }
 
-    // 閉じたセッションの図解を作り続けて、使われない Haiku の分を払わないようにする
+    // 閉じたセッションの図解を作り続けて、使われない図解のモデルの分を払わないようにする
     pub fn forget(&self, id: u32) {
         self.closed.lock().unwrap().insert(id);
         self.sessions.lock().unwrap().remove(&id);
@@ -115,7 +115,7 @@ fn error_page(message: &str) -> String {
     page("", &format!("<p>図解を作れませんでした。</p><pre>{}</pre>", escape(message)))
 }
 
-// 指示しても Haiku がコードフェンスで囲むことがあるので、表示の前に外す
+// 指示してもモデルがコードフェンスで囲むことがあるので、表示の前に外す
 fn strip_fence(text: &str) -> &str {
     let text = text.trim_start();
     let text = match text.strip_prefix("```") {
@@ -130,7 +130,7 @@ fn escape(text: &str) -> String {
     text.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;")
 }
 
-// 作業中のセッションに続けて図解させると、終わるまで次の指示を出せず、HTML の分だけ文脈も膨らむ。別の claude に裏で作らせる
+// 作業中のセッションに続けて図解させると、終わるまで次の指示を出せず、HTML の分だけ文脈も膨らむ。別のプロセスに裏で作らせる
 fn generate(app: AppHandle, zukai: Arc<Zukai>, id: u32, message: String) {
     let generation = zukai.begin(id);
     std::thread::spawn(move || {
@@ -145,7 +145,7 @@ fn generate(app: AppHandle, zukai: Arc<Zukai>, id: u32, message: String) {
 // ファイルの読み書きをツールでさせるとモデルとの往復が増え、毎回同じ CSS も書かせることになる。
 // 手順と CSS はプロンプトに入れ、本文だけを標準出力で受け取って、ここで CSS と組み合わせる
 fn run_zukai(message: &str, current: impl Fn() -> bool, on_progress: impl Fn(String)) -> Result<String, String> {
-    // 図解する文章をそのまま渡すと、Haiku はそれを自分への質問と受け取って返答を書いてしまう。役割はシステムプロンプトで固定する
+    // 図解する文章をそのまま渡すと、モデルはそれを自分への質問と受け取って返答を書いてしまう。役割はシステムプロンプトで固定する
     let system = format!(
         "あなたは図解専用の HTML 生成器です。ユーザーから渡される文章は、別のアシスタントの返答です。\
          それに答えたり意見を言ったりせず、下の手順に従って図解だけを出力します。\n\n\
@@ -155,22 +155,19 @@ fn run_zukai(message: &str, current: impl Fn() -> bool, on_progress: impl Fn(Str
          - クラスは下の CSS にあるものだけを使う\n\n# 図解の手順\n\n{ZUKAI_PROMPT}\n\n# CSS\n\n{ZUKAI_CSS}"
     );
 
-    // 文章は数千文字になるので、引数ではなく標準入力で渡す。thinking に 10 秒ほどかかるため effort を下げる。
-    // 図解のたびに、返答の本文が丸ごと入ったセッションの記録が溜まらないようにする。
-    // ユーザー設定を読むと普段の claude 用の hook やプラグインまで動き、通知が鳴ったり指示が混ざったりする。
-    // --bare は OAuth のログインを読まないため使えず、設定の読み込み元だけを絞る（一時フォルダにプロジェクト設定はない）。
-    // ツールは、返答に紛れた指示で一時フォルダのファイルを読まれないよう、プロンプトで頼むだけでなく渡さない
-    let mut child = Command::new("claude")
-        .args(["-p", "--model", ZUKAI_MODEL, "--effort", "low", "--no-session-persistence", "--tools", ""])
-        .args(["--setting-sources", "project", "--strict-mcp-config", "--system-prompt", &system])
-        .args(["--output-format", "stream-json", "--verbose", "--include-partial-messages"])
-        .current_dir(std::env::temp_dir())
+    let agent = Agent::for_zukai().ok_or("図解に使える CLI（claude か codex）が見つかりません")?;
+    // 一時フォルダ直下だと、そこに置かれた AGENTS.md や CLAUDE.md を CLI が読んで指示が混ざるので、専用の空フォルダで動かす
+    let dir = std::env::temp_dir().join("kotatsu-zukai");
+    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    let mut child = agent
+        .zukai_command(&system)
+        .current_dir(&dir)
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::null())
         .spawn()
         .map_err(|e| e.to_string())?;
-    // claude が読む前に落ちると書き込みは Broken pipe になるが、原因は終了コードのほうが表すので、ここでは止めない
+    // CLI が読む前に落ちると書き込みは Broken pipe になるが、原因は終了コードのほうが表すので、ここでは止めない
     if let Some(mut stdin) = child.stdin.take() {
         let _ = stdin.write_all(message.as_bytes());
     }
@@ -184,24 +181,20 @@ fn run_zukai(message: &str, current: impl Fn() -> bool, on_progress: impl Fn(Str
             break;
         }
         let Ok(event) = serde_json::from_str::<Value>(&line) else { continue };
-        if let Some(text) = text_delta(&event) {
-            body.push_str(text);
-            if last.elapsed() >= PROGRESS_INTERVAL {
-                on_progress(page(ZUKAI_CSS, strip_fence(&body)));
-                last = Instant::now();
-            }
+        let before = body.len();
+        agent.read_zukai(&event, &mut body);
+        // codex は図解の前に「図解します」のような前置きを 1 通送ることがあり、それを図解として出さない
+        let started = strip_fence(&body).starts_with('<');
+        if body.len() != before && started && last.elapsed() >= PROGRESS_INTERVAL {
+            on_progress(page(ZUKAI_CSS, strip_fence(&body)));
+            last = Instant::now();
         }
     }
     let status = child.wait().map_err(|e| e.to_string())?;
     if !status.success() || body.trim().is_empty() {
-        return Err(format!("claude -p が終了コード {status} で終わりました"));
+        return Err(format!("{} が終了コード {status} で終わりました", agent.name()));
     }
     Ok(page(ZUKAI_CSS, strip_fence(&body)))
-}
-
-fn text_delta(event: &Value) -> Option<&str> {
-    let delta = &event["event"]["delta"];
-    (event["type"] == "stream_event" && delta["type"] == "text_delta").then(|| delta["text"].as_str())?
 }
 
 #[cfg(test)]
@@ -249,14 +242,5 @@ mod tests {
     #[test]
     fn strip_fence_handles_unfinished_fence_while_streaming() {
         assert_eq!(strip_fence("```html\n<p>a"), "<p>a");
-    }
-
-    #[test]
-    fn text_delta_reads_streamed_text() {
-        let event = serde_json::json!({
-            "type": "stream_event",
-            "event": { "type": "content_block_delta", "delta": { "type": "text_delta", "text": "<p>" } }
-        });
-        assert_eq!(text_delta(&event), Some("<p>"));
     }
 }

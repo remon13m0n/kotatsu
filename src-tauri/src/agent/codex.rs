@@ -1,4 +1,5 @@
 use std::path::Path;
+use std::process::Command;
 
 use portable_pty::CommandBuilder;
 use serde_json::Value;
@@ -38,6 +39,38 @@ fn hook_override(event: &str) -> String {
 // JSON の文字列のエスケープは TOML の基本文字列としてもそのまま読める
 fn toml_string(text: &str) -> String {
     serde_json::to_string(text).expect("a string always serializes")
+}
+
+// 速くて安いモデル。claude の Haiku に当たる
+const ZUKAI_MODEL: &str = "gpt-6-luna";
+
+// 図解に要らないツールを止める。apply_patch だけは設定で外せないので、読み取り専用の sandbox で書き込みを止める。
+// ユーザー設定を読むと MCP や hook まで動くので読まない。kotatsu の hook も動かないよう hooks を止める
+pub fn zukai_command(system_prompt: &str) -> Command {
+    let mut cmd = Command::new("codex");
+    cmd.args(["exec", "--json", "--ephemeral", "--skip-git-repo-check", "--ignore-user-config", "--ignore-rules"])
+        .args(["-s", "read-only", "-m", ZUKAI_MODEL, "-c", r#"model_reasoning_effort="low""#])
+        .args(["-c", r#"web_search="disabled""#]);
+    for feature in [
+        "shell_tool", "view_image", "apps", "plugins", "multi_agent", "image_generation", "browser_use",
+        "computer_use", "hooks", "goals", "sleep_tool", "tool_suggest", "skill_search",
+    ] {
+        cmd.args(["--disable", feature]);
+    }
+    cmd.arg("-c").arg(format!("developer_instructions={}", toml_string(system_prompt)));
+    cmd.arg("-");
+    cmd
+}
+
+// --json は文字単位で流さず、書き終えた発言ごとに 1 行で届く。前置きの発言が先に来ることがあるので、最後の発言を本文にする
+pub fn read_zukai(event: &Value, body: &mut String) {
+    let item = &event["item"];
+    if event["type"] == "item.completed"
+        && item["type"] == "agent_message"
+        && let Some(text) = item["text"].as_str()
+    {
+        text.clone_into(body);
+    }
 }
 
 // codex は Claude 互換の形で hook を送ってくる。許可待ちだけ Notification ではなく PermissionRequest で届く
@@ -86,5 +119,14 @@ mod tests {
     #[test]
     fn toml_string_escapes_quotes_and_newlines() {
         assert_eq!(toml_string("a\"b\nc"), r#""a\"b\nc""#);
+    }
+
+    #[test]
+    fn read_zukai_keeps_only_the_last_message() {
+        let message = |text: &str| json!({ "type": "item.completed", "item": { "type": "agent_message", "text": text } });
+        let mut body = String::new();
+        read_zukai(&message("図解します"), &mut body);
+        read_zukai(&message("<h1>図</h1>"), &mut body);
+        assert_eq!(body, "<h1>図</h1>");
     }
 }

@@ -1,4 +1,5 @@
 use std::path::Path;
+use std::process::Command;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use portable_pty::CommandBuilder;
@@ -54,6 +55,29 @@ fn summarize(tool_input: &Value) -> String {
         .to_string()
 }
 
+// 作業用のモデルだと図解に 1 分ほどかかるため、速さを優先する
+const ZUKAI_MODEL: &str = "haiku";
+
+// 文章は数千文字になるので、引数ではなく標準入力で渡す。thinking に 10 秒ほどかかるため effort を下げる。
+// 図解のたびに、返答の本文が丸ごと入ったセッションの記録が溜まらないようにする。
+// ユーザー設定を読むと普段の claude 用の hook やプラグインまで動き、通知が鳴ったり指示が混ざったりする。
+// --bare は OAuth のログインを読まないため使えず、設定の読み込み元だけを絞る（一時フォルダにプロジェクト設定はない）。
+// ツールは、返答に紛れた指示で一時フォルダのファイルを読まれないよう、プロンプトで頼むだけでなく渡さない
+pub fn zukai_command(system_prompt: &str) -> Command {
+    let mut cmd = Command::new("claude");
+    cmd.args(["-p", "--model", ZUKAI_MODEL, "--effort", "low", "--no-session-persistence", "--tools", ""])
+        .args(["--setting-sources", "project", "--strict-mcp-config", "--system-prompt", system_prompt])
+        .args(["--output-format", "stream-json", "--verbose", "--include-partial-messages"]);
+    cmd
+}
+
+pub fn read_zukai(event: &Value, body: &mut String) {
+    let delta = &event["event"]["delta"];
+    if event["type"] == "stream_event" && delta["type"] == "text_delta" {
+        body.push_str(delta["text"].as_str().unwrap_or_default());
+    }
+}
+
 fn now_ms() -> u64 {
     SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_millis() as u64)
 }
@@ -85,5 +109,16 @@ mod tests {
     #[test]
     fn unknown_event_is_ignored() {
         assert_eq!(status_of(json!({ "hook_event_name": "SessionStart" })), None);
+    }
+
+    #[test]
+    fn read_zukai_appends_streamed_text() {
+        let event = json!({
+            "type": "stream_event",
+            "event": { "type": "content_block_delta", "delta": { "type": "text_delta", "text": "<p>" } }
+        });
+        let mut body = String::from("<h1>");
+        read_zukai(&event, &mut body);
+        assert_eq!(body, "<h1><p>");
     }
 }

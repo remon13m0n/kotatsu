@@ -2,6 +2,7 @@ mod claude;
 mod codex;
 
 use std::path::Path;
+use std::process::Command;
 
 use portable_pty::CommandBuilder;
 use serde::{Deserialize, Serialize};
@@ -43,6 +44,27 @@ impl Agent {
             Agent::Claude => claude::to_status(hook),
             Agent::Codex => codex::to_status(hook),
         }
+    }
+
+    // 図解を描かせるコマンド。図解に要らないツールを渡さないなどの制限もここで決める
+    pub fn zukai_command(self, system_prompt: &str) -> Command {
+        match self {
+            Agent::Claude => claude::zukai_command(system_prompt),
+            Agent::Codex => codex::zukai_command(system_prompt),
+        }
+    }
+
+    // 出力の 1 行ぶんを、ここまでの図解の本文に反映する
+    pub fn read_zukai(self, event: &Value, body: &mut String) {
+        match self {
+            Agent::Claude => claude::read_zukai(event, body),
+            Agent::Codex => codex::read_zukai(event, body),
+        }
+    }
+
+    // セッションの CLI に関係なく 1 つに決めて、図解の出来を揃える。Haiku のほうが速いので claude を優先する
+    pub fn for_zukai() -> Option<Agent> {
+        installed_agents().first().copied()
     }
 }
 

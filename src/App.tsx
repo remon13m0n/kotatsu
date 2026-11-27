@@ -574,7 +574,7 @@ function App() {
             type="button"
             className="topbar-toggle topbar-auto-zukai"
             aria-pressed={autoZukai}
-            title="長い返答のあと、裏で Haiku に図解させる"
+            title="長い返答のあと、裏で図解させる（claude があれば Haiku、なければ codex が描く）"
             onClick={toggleAutoZukai}
           >
             自動図解
