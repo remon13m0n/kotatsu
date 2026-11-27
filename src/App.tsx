@@ -361,7 +361,7 @@ function App() {
 
   function addSession(dir: string, chosen: Agent = agent) {
     const key = nextKey.current++;
-    const n = nextNumber(sessions, dir);
+    const n = nextNumber(sessions.filter((s) => s.agent === chosen), dir);
     setSessions((prev) => [...prev, { key, dir, n, agent: chosen, persona }]);
     selectSession(key, dir);
     setSavedAgent(chosen);
