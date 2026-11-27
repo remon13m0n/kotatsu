@@ -7,13 +7,14 @@ use super::now_ms;
 use crate::hook_server::CharacterStatus;
 
 // -n を付けるとタイトルがその名前に固定され、作業内容の要約で claude を見分けられなくなる
-pub fn configure(cmd: &mut CommandBuilder, hook_url: &str, persona: Option<&Path>) {
+pub fn configure(cmd: &mut CommandBuilder, hook_url: &str, persona: Option<&Path>) -> Result<(), String> {
     if let Some(file) = persona {
         cmd.arg("--append-system-prompt-file");
         cmd.arg(file);
     }
     cmd.arg("--settings");
     cmd.arg(settings_json(hook_url));
+    Ok(())
 }
 
 fn settings_json(url: &str) -> String {

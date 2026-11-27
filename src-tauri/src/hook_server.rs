@@ -78,9 +78,9 @@ pub fn start(app: AppHandle, zukai: Arc<Zukai>) -> Result<HookServer, String> {
                 if let Some(status) = agent.to_status(&hook) {
                     emit_status(&app, id, status);
                 }
-                // 図解は書き込みを Claude のツール名で見分けるので、CLI を足したらここで渡すかを決める
+                // 図解は Stop の last_assistant_message を読むので、その形で送ってくる CLI だけ渡す
                 match agent {
-                    Agent::Claude => explainer::on_hook(&app, &zukai, id, &hook),
+                    Agent::Claude | Agent::Codex => explainer::on_hook(&app, &zukai, id, &hook),
                 }
             }
         }

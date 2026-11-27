@@ -83,16 +83,23 @@ export type CharacterStatus =
 ## 状態の受け取り方
 
 1. アプリは起動時に `127.0.0.1` の空いているポートで HTTP サーバーを立てる（tiny_http）。同時に、起動ごとに変わる合言葉（128 ビットの乱数）を作る。
-2. claude を起動するときに、hook 設定の JSON を組み立てて `--settings` に文字列で渡す。各 hook は `type: "http"` で、URL は `http://127.0.0.1:<port>/hook/<合言葉>/<PTY の ID>`。
-3. 受け取った Rust 側は、合言葉が合わないリクエストを本文を読まずに 404 で返す。合えば URL の ID で送り元の claude を見分け、`status` イベントでフロントへ通知する。
+2. CLI を起動するときに hook を渡す。URL は `http://127.0.0.1:<port>/hook/<合言葉>/<CLI 名>/<PTY の ID>`。渡し方は CLI ごとに違う（下の表）。
+3. 受け取った Rust 側は、合言葉が合わないリクエストを本文を読まずに 404 で返す。合えば URL の CLI 名で読み方を選び、ID で送り元のセッションを見分けて、`status` イベントでフロントへ通知する。
 
-hook 設定をファイルにしないのは、claude をワークスペースのディレクトリで起動するため相対パスが解決できないから。`--settings` で注入するので、`~/.claude/settings.json` は書き換えない。
+| CLI | hook の渡し方 | キャラの渡し方 |
+|---|---|---|
+| claude | hook 設定の JSON を `--settings` に文字列で渡す。各 hook は `type: "http"` | `--append-system-prompt-file` |
+| codex | `-c hooks.<イベント>=...` で、標準入力を curl で URL へ送る command hook を渡す。URL は環境変数 `KOTATSU_HOOK_URL` で渡す | `-c developer_instructions=...` |
+
+codex は承認した hook をコマンド文字列のハッシュで覚え、未承認の hook は動かさない。kotatsu はコマンド文字列を固定にしているので、初めて codex を開いたときに codex の `/hooks` で一度承認すれば、以降のセッションでも状態が届く。承認しないうちは、顔は待機中のまま変わらない。
+
+hook 設定をファイルにしないのは、CLI をワークスペースのディレクトリで起動するため相対パスが解決できないから。起動時の引数で渡すので、`~/.claude/settings.json` も `~/.codex/config.toml` の hook 設定も書き換えない。
 
 | hook | 状態 | 使う入力 |
 |---|---|---|
 | UserPromptSubmit / PostToolUse | thinking | なし（受け取った時刻を `since` にする） |
 | PreToolUse | working | `tool_name` と、`tool_input` の `command` / `file_path` / `pattern` / `url` / `description` のうち最初にあるもの |
-| Notification（`permission_prompt` のみ） | waiting | なし |
+| Notification（`permission_prompt` のみ。codex は PermissionRequest） | waiting | なし |
 | Stop | done | `last_assistant_message` |
 | （PTY のプロセス終了） | dead | 終了コード |
 
@@ -182,6 +189,7 @@ characters/            ペルソナと立ち絵
 
 - macOS
 - Claude Code（ログインシェルで `claude` が使えること）
+- codex を使うときだけ Codex CLI（`codex`）。PATH に見つかると、サイドバーの「+ 追加」の ▾ から選べる
 
 ```bash
 pnpm install

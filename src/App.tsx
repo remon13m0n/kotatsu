@@ -46,9 +46,10 @@ function freeColor(projects: Project[]): number {
 }
 
 // claude はタイトルの先頭に状態の記号（✳ ◐ ◑）を付け、作業を始めるまでは "Claude Code" のまま送ってくる
-function sessionLabel(session: Session, title: string | undefined): string {
-  const text = title?.replace(/^\S+\s+/, "").trim();
-  return text && text !== "Claude Code" ? text : `claude ${session.n}`;
+// codex には記号を付けないタイトルを出させているので、先頭を削ると "Fix login bug" の "Fix" まで消える
+function sessionLabel(session: AgentSession, title: string | undefined): string {
+  const text = (session.agent === "claude" ? title?.replace(/^\S+\s+/, "") : title)?.trim();
+  return text && text !== "Claude Code" ? text : `${session.agent} ${session.n}`;
 }
 
 // 中断や rewind では Stop などの hook が届かず「実行中」のまま残るため、claude がタイトルの記号を
@@ -375,7 +376,7 @@ function App() {
   }
 
   const projectName = (dir: string) => projects.find((p) => p.dir === dir)?.name ?? dir;
-  const sessionName = (s: Session) => `${projectName(s.dir)} の claude「${sessionLabel(s, titles[s.key])}」`;
+  const sessionName = (s: AgentSession) => `${projectName(s.dir)} の ${s.agent}「${sessionLabel(s, titles[s.key])}」`;
 
   function isBusy(targets: Session[]): boolean {
     return targets.some((s) => {

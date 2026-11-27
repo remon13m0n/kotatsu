@@ -1,4 +1,5 @@
 mod claude;
+mod codex;
 
 use std::path::Path;
 use std::time::{SystemTime, UNIX_EPOCH};
@@ -13,15 +14,17 @@ use crate::hook_server::CharacterStatus;
 #[serde(rename_all = "lowercase")]
 pub enum Agent {
     Claude,
+    Codex,
 }
 
 impl Agent {
-    const ALL: [Agent; 1] = [Agent::Claude];
+    const ALL: [Agent; 2] = [Agent::Claude, Agent::Codex];
 
     // コマンド名と hook の URL の両方に使う
     pub fn name(self) -> &'static str {
         match self {
             Agent::Claude => "claude",
+            Agent::Codex => "codex",
         }
     }
 
@@ -29,15 +32,17 @@ impl Agent {
         Self::ALL.into_iter().find(|a| a.name() == name)
     }
 
-    pub fn configure(self, cmd: &mut CommandBuilder, hook_url: &str, persona: Option<&Path>) {
+    pub fn configure(self, cmd: &mut CommandBuilder, hook_url: &str, persona: Option<&Path>) -> Result<(), String> {
         match self {
             Agent::Claude => claude::configure(cmd, hook_url, persona),
+            Agent::Codex => codex::configure(cmd, hook_url, persona),
         }
     }
 
     pub fn to_status(self, hook: &Value) -> Option<CharacterStatus> {
         match self {
             Agent::Claude => claude::to_status(hook),
+            Agent::Codex => codex::to_status(hook),
         }
     }
 }

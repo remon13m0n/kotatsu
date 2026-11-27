@@ -183,7 +183,7 @@ pub fn pty_spawn_agent(
         }
         None => None,
     };
-    agent.configure(&mut cmd, &hook.url(agent, id), persona.as_deref());
+    agent.configure(&mut cmd, &hook.url(agent, id), persona.as_deref())?;
     cmd.cwd(dir);
 
     spawn(&ptys, id, cmd, cols, rows, on_data, move |exit_code| {
