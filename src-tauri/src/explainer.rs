@@ -1,6 +1,5 @@
 use std::collections::{HashMap, HashSet};
 use std::io::{BufRead, BufReader, Write};
-use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
@@ -39,8 +38,6 @@ pub struct Zukai {
 struct Session {
     // 自動図解をオンにした時点で、すでに終わっている返答も図解できるように覚えておく
     last_reply: Option<String>,
-    // 書いた直後に読むと Edit で直している途中の状態が出るため、場所だけ覚えておき止まったときに読む
-    written: Option<PathBuf>,
     // 新しい図解を始めたら、作りかけの古いほうを止めて、届く順で上書きし合わないようにする
     generation: u64,
 }
@@ -87,30 +84,14 @@ pub fn zukai_last_reply(app: AppHandle, zukai: State<'_, ZukaiState>, id: u32) {
     }
 }
 
-// どの claude がどの図解を書いたかを、ファイル名の約束ではなく hook の書き込み先で結び付ける
 pub fn on_hook(app: &AppHandle, zukai: &Arc<Zukai>, id: u32, hook: &Value) {
-    if zukai.is_closed(id) {
+    if zukai.is_closed(id) || hook["hook_event_name"] != "Stop" {
         return;
     }
-    match hook["hook_event_name"].as_str() {
-        Some("PostToolUse") => {
-            if let Some(path) = written_explainer(hook) {
-                zukai.with_session(id, |s| s.written = Some(path));
-            }
-        }
-        Some("Stop") => {
-            let Some(message) = hook["last_assistant_message"].as_str() else { return };
-            let written = zukai.with_session(id, |s| {
-                s.last_reply = Some(message.to_owned());
-                s.written.take()
-            });
-            if let Some(path) = written {
-                show_written(app, zukai, id, &path);
-            } else if is_long(message) && zukai.auto.load(Ordering::Relaxed) {
-                generate(app.clone(), zukai.clone(), id, message.to_owned());
-            }
-        }
-        _ => {}
+    let Some(message) = hook["last_assistant_message"].as_str() else { return };
+    zukai.with_session(id, |s| s.last_reply = Some(message.to_owned()));
+    if is_long(message) && zukai.auto.load(Ordering::Relaxed) {
+        generate(app.clone(), zukai.clone(), id, message.to_owned());
     }
 }
 
@@ -118,42 +99,13 @@ fn is_long(message: &str) -> bool {
     message.chars().count() >= ZUKAI_MIN_CHARS
 }
 
-fn written_explainer(hook: &Value) -> Option<PathBuf> {
-    if !matches!(hook["tool_name"].as_str()?, "Write" | "Edit" | "MultiEdit") {
-        return None;
-    }
-    within(&explainers_dir(), Path::new(hook["tool_input"]["file_path"].as_str()?))
-}
-
-fn show_written(app: &AppHandle, zukai: &Zukai, id: u32, path: &Path) {
-    zukai.begin(id);
-    // 書いてから読むまでの間に差し替えられても外を読まないよう、読む直前にもう一度確かめる
-    let html = within(&explainers_dir(), path)
-        .ok_or_else(|| "/tmp/explainers の HTML ではありません".to_owned())
-        .and_then(|real| std::fs::read_to_string(real).map_err(|e| e.to_string()))
-        .map_or_else(|e| error_page(&e), |html| with_csp(&html));
-    emit(app, id, html, true);
-}
-
 fn emit(app: &AppHandle, id: u32, html: String, done: bool) {
     let _ = app.emit("explainer-update", ExplainerUpdate { id, html, done });
 }
 
-// 読んだ HTML はメモリに持つのでファイルを残す理由がなく、再起動で消える /tmp に置く
-fn explainers_dir() -> PathBuf {
-    PathBuf::from("/tmp/explainers")
-}
-
-// claude が書いたパスをそのまま読むと、../ やシンボリックリンクで /tmp/explainers の外を読めてしまうため、実体のパスで確かめる
-fn within(dir: &Path, path: &Path) -> Option<PathBuf> {
-    let real = path.canonicalize().ok()?;
-    let is_html = real.extension().is_some_and(|ext| ext == "html");
-    (is_html && real.starts_with(dir.canonicalize().ok()?)).then_some(real)
-}
-
-// セッション内の /kotatsu:zukai と同じ手順で描かせるため、同梱プラグインの skill を埋め込む
-const ZUKAI_SKILL: &str = include_str!("../../kotatsu-plugin/skills/zukai/SKILL.md");
-const ZUKAI_CSS: &str = include_str!("../../kotatsu-plugin/skills/zukai/style.css");
+// 実行時にファイルを読むと、置き場所がない環境で図解できなくなるため、ビルド時に埋め込む
+const ZUKAI_PROMPT: &str = include_str!("../zukai/prompt.md");
+const ZUKAI_CSS: &str = include_str!("../zukai/style.css");
 
 fn page(css: &str, body: &str) -> String {
     format!("<!DOCTYPE html><html lang=\"ja\"><head><meta charset=\"utf-8\">{CSP}<style>{css}</style></head><body><main>{body}</main></body></html>")
@@ -161,19 +113,6 @@ fn page(css: &str, body: &str) -> String {
 
 fn error_page(message: &str) -> String {
     page("", &format!("<p>図解を作れませんでした。</p><pre>{}</pre>", escape(message)))
-}
-
-// <head> の後ろに入れると、それより前に書かれた <img> などは CSP が効く前に読み込まれる。
-// 先頭に置くと doctype より前になって互換モードで描かれるため、doctype の直後に入れる
-fn with_csp(html: &str) -> String {
-    let at = doctype_end(html).unwrap_or(0);
-    format!("{}{CSP}{}", &html[..at], &html[at..])
-}
-
-fn doctype_end(html: &str) -> Option<usize> {
-    let rest = html.trim_start();
-    rest.get(..9).filter(|tag| tag.eq_ignore_ascii_case("<!doctype"))?;
-    Some(html.len() - rest.len() + rest.find('>')? + 1)
 }
 
 // 指示しても Haiku がコードフェンスで囲むことがあるので、表示の前に外す
@@ -213,7 +152,7 @@ fn run_zukai(message: &str, current: impl Fn() -> bool, on_progress: impl Fn(Str
          # 出力の決まり（下の手順より優先する）\n\
          - 出力は HTML だけ。最初の文字は < にする。説明、前置き、コードフェンスは書かない\n\
          - 下の CSS が適用された <main> の中身だけを書く。<html> <head> <style> は書かない\n\
-         - クラスは下の CSS にあるものだけを使う\n\n# 図解の手順\n\n{ZUKAI_SKILL}\n\n# CSS\n\n{ZUKAI_CSS}"
+         - クラスは下の CSS にあるものだけを使う\n\n# 図解の手順\n\n{ZUKAI_PROMPT}\n\n# CSS\n\n{ZUKAI_CSS}"
     );
 
     // 文章は数千文字になるので、引数ではなく標準入力で渡す。thinking に 10 秒ほどかかるため effort を下げる。
@@ -226,7 +165,6 @@ fn run_zukai(message: &str, current: impl Fn() -> bool, on_progress: impl Fn(Str
         .args(["--setting-sources", "project", "--strict-mcp-config", "--system-prompt", &system])
         .args(["--output-format", "stream-json", "--verbose", "--include-partial-messages"])
         .current_dir(std::env::temp_dir())
-        .env("KOTATSU", "1")
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::null())
@@ -270,16 +208,6 @@ fn text_delta(event: &Value) -> Option<&str> {
 mod tests {
     use super::*;
 
-    fn fixture(name: &str) -> PathBuf {
-        let root = std::env::temp_dir().join(format!("kotatsu-explainer-{name}-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&root);
-        std::fs::create_dir_all(root.join("explainers")).unwrap();
-        std::fs::write(root.join("explainers/a.html"), "<p>a</p>").unwrap();
-        std::fs::write(root.join("explainers/a.md"), "a").unwrap();
-        std::fs::write(root.join("secret.html"), "secret").unwrap();
-        root
-    }
-
     #[test]
     fn reply_at_the_threshold_is_long() {
         assert!(is_long(&"あ".repeat(ZUKAI_MIN_CHARS)));
@@ -309,23 +237,6 @@ mod tests {
     }
 
     #[test]
-    fn csp_goes_right_after_doctype() {
-        let html = with_csp("<!DOCTYPE html><html><head><title>t</title></head></html>");
-        assert!(html.starts_with(&format!("<!DOCTYPE html>{CSP}<html>")));
-    }
-
-    #[test]
-    fn csp_comes_before_images_written_ahead_of_head() {
-        let html = with_csp("<!doctype html><img src=\"https://example.com/x\"><!--<head>-->");
-        assert!(html.starts_with(&format!("<!doctype html>{CSP}<img")));
-    }
-
-    #[test]
-    fn csp_is_prepended_when_there_is_no_head() {
-        assert_eq!(with_csp("<p>a</p>"), format!("{CSP}<p>a</p>"));
-    }
-
-    #[test]
     fn strip_fence_removes_code_fence() {
         assert_eq!(strip_fence("```html\n<p>a</p>\n```\n"), "<p>a</p>");
     }
@@ -347,36 +258,5 @@ mod tests {
             "event": { "type": "content_block_delta", "delta": { "type": "text_delta", "text": "<p>" } }
         });
         assert_eq!(text_delta(&event), Some("<p>"));
-    }
-
-    #[test]
-    fn accepts_html_inside_the_dir() {
-        let root = fixture("inside");
-        assert!(within(&root.join("explainers"), &root.join("explainers/a.html")).is_some());
-    }
-
-    #[test]
-    fn rejects_non_html_inside_the_dir() {
-        let root = fixture("non-html");
-        assert_eq!(within(&root.join("explainers"), &root.join("explainers/a.md")), None);
-    }
-
-    #[test]
-    fn rejects_escaping_with_parent_dir() {
-        let root = fixture("escape");
-        assert_eq!(within(&root.join("explainers"), &root.join("explainers/../secret.html")), None);
-    }
-
-    #[test]
-    fn rejects_symlink_pointing_outside_the_dir() {
-        let root = fixture("symlink");
-        std::os::unix::fs::symlink(root.join("secret.html"), root.join("explainers/link.html")).unwrap();
-        assert_eq!(within(&root.join("explainers"), &root.join("explainers/link.html")), None);
-    }
-
-    #[test]
-    fn rejects_missing_file() {
-        let root = fixture("missing");
-        assert_eq!(within(&root.join("explainers"), &root.join("explainers/none.html")), None);
     }
 }

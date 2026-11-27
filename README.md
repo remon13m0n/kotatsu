@@ -98,12 +98,11 @@ hook 設定をファイルにしないのは、claude をワークスペース�
 
 ## 図解
 
-claude の長い返答を、図解した HTML にして右のペインに出す。図解は claude ごとに持ち、選んでいる claude の図解を表示する。図解の作り方は2つある。
+claude の長い返答を、図解した HTML にして右のペインに出す。図解は claude ごとに持ち、選んでいる claude の図解を表示する。
 
-- claude に `/zukai` で頼む。`/zukai` skill は `KOTATSU` 環境変数があるとブラウザを開かず、`/tmp/explainers/` に HTML を書くだけにする。kotatsu は PostToolUse の hook で書き込み先を覚え、Stop の hook で読み込んで表示する
-- 上部の「自動図解」をオンにする。1000 文字以上の返答が終わるたびに、裏で Haiku（`claude -p --model haiku`）に図解させ、書けた分から表示する。オンにした時点で、選んでいる claude に図解がなければ、直前の返答も図解する。Haiku の利用分が増えるので、起動するたびにオフから始める
+上部の「自動図解」をオンにすると、1000 文字以上の返答が終わるたびに、裏で Haiku（`claude -p --model haiku`）に図解させ、書けた分から表示する。オンにした時点で、選んでいる claude に図解がなければ、直前の返答も図解する。Haiku の利用分が増えるので、起動するたびにオフから始める。
 
-自動図解は `~/.claude/skills/zukai/` の `SKILL.md`（手順）と `style.css`（見た目）を読んでプロンプトを組み立てる。どちらもないと図解は作れない。
+図解の手順（`src-tauri/zukai/prompt.md`）と見た目（`src-tauri/zukai/style.css`）はビルド時にアプリへ埋め込む。作業中の claude のセッションには図解の skill を渡さない。
 
 選んでいる claude の図解が届き始めると、右ペインが閉じていれば図解のタブで開く。ファイルを読んでいる途中なら、タブは切り替えない。書いている途中で閉じたときは、続きが届いても開き直さない。ペインの幅は、左端をドラッグするか、左端にフォーカスして ←／→ キーで変えられる。
 
@@ -114,7 +113,7 @@ claude の長い返答を、図解した HTML にして右のペインに出す�
 claude の返答や図解には、リポジトリや Web ページから紛れ込んだ指示が混ざりうる。kotatsu は次のように扱う。
 
 - hook サーバーは、合言葉の付いた URL からのリクエストだけを受け付ける。ブラウザで開いたページからも `127.0.0.1` へは POST できるため
-- 図解は `sandbox=""` の iframe に出し、スクリプトを動かさない。HTML の doctype の直後に CSP を入れ、画像は `data:` 以外を読み込ませない
+- 図解は `sandbox=""` の iframe に出し、スクリプトを動かさない。HTML に CSP を入れ、画像は `data:` 以外を読み込ませない
 - Markdown のプレビューは `sandbox="allow-same-origin"` の iframe に出す。高さを外から測るために same-origin を許すが、`allow-scripts` は付けないので、中のスクリプトもフォーム送信も動かない。図解と同じ CSP を入れ、外部の画像を読み込ませない。他人のリポジトリの Markdown にも、画面を覆う偽の表示やフォームが書けるため
 - アプリ全体にも CSP を掛ける（`tauri.conf.json`）。本体の画面でスクリプトが動くとターミナルにコマンドを打ち込めるので、iframe の守りに穴があったときの保険にする。xterm が `<style>` を差し込むので `style-src` は `'unsafe-inline'` を許し、Tauri が nonce を足すとそれが無視されるため `dangerousDisableAssetCspModification` で `style-src` を書き換えさせない。CSP は本番ビルドにしか効かない（`pnpm tauri dev` は dev サーバーの画面を直に開くため）
 - WebView の中で移動できるのはアプリ自身のページと図解（srcdoc）だけにする。図解の中のリンクをクリックしても、外部の URL へは移動しない
@@ -159,10 +158,12 @@ src-tauri/src/
   main.rs              テンプレートのまま触らない
   lib.rs               コマンドとメニューの登録、起動時の PATH の取り込み
   pty.rs               PTY の起動・入出力・リサイズ
+  agent/               CLI ごとの起動引数と hook の読み方（mod.rs が振り分け、claude.rs など CLI ごとに 1 ファイル）
   hook_server.rs       hook を受ける HTTP サーバー
   explainer.rs         図解の表示と、Haiku による自動図解
   git.rs               status / diff / show / ファイル一覧 / stage / commit
   files.rs             ファイルの読み込みと、ターミナルのパスが実在するかの判定
+src-tauri/zukai/       自動図解で Haiku に渡す手順と CSS
 characters/            ペルソナと立ち絵
 ```
 
@@ -181,7 +182,6 @@ characters/            ペルソナと立ち絵
 
 - macOS
 - Claude Code（ログインシェルで `claude` が使えること）
-- `~/.claude/skills/zukai/`（図解を使うときだけ）
 
 ```bash
 pnpm install
