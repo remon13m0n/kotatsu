@@ -1,3 +1,4 @@
+mod agent;
 mod explainer;
 mod files;
 mod git;

@@ -1,11 +1,11 @@
 use std::io::Read;
 use std::sync::Arc;
-use std::time::{SystemTime, UNIX_EPOCH};
 
 use serde::Serialize;
-use serde_json::{Value, json};
+use serde_json::Value;
 use tauri::{AppHandle, Emitter};
 
+use crate::agent::Agent;
 use crate::explainer::{self, Zukai};
 
 #[derive(Serialize, Clone)]
@@ -26,8 +26,15 @@ struct StatusEvent {
 
 pub struct HookServer {
     port: u16,
-    // ブラウザで開いたページからも 127.0.0.1 へは POST できてしまうため、claude にだけ渡す合言葉を URL に入れる
+    // ブラウザで開いたページからも 127.0.0.1 へは POST できてしまうため、エージェントにだけ渡す合言葉を URL に入れる
     token: String,
+}
+
+impl HookServer {
+    // hook の形式は CLI ごとに違うので、どの CLI から届いたかを URL に入れて読み分ける
+    pub fn url(&self, agent: Agent, id: u32) -> String {
+        format!("http://127.0.0.1:{}/hook/{}/{}/{id}", self.port, self.token, agent.name())
+    }
 }
 
 pub fn emit_status(app: &AppHandle, id: u32, status: CharacterStatus) {
@@ -43,8 +50,10 @@ fn random_token() -> Result<String, String> {
     Ok(bytes.iter().map(|b| format!("{b:02x}")).collect())
 }
 
-fn hook_id(url: &str, token: &str) -> Option<u32> {
-    url.strip_prefix("/hook/")?.strip_prefix(token)?.strip_prefix('/')?.parse().ok()
+fn parse_hook_url(url: &str, token: &str) -> Option<(Agent, u32)> {
+    let rest = url.strip_prefix("/hook/")?.strip_prefix(token)?.strip_prefix('/')?;
+    let (agent, id) = rest.split_once('/')?;
+    Some((Agent::from_name(agent)?, id.parse().ok()?))
 }
 
 pub fn start(app: AppHandle, zukai: Arc<Zukai>) -> Result<HookServer, String> {
@@ -55,18 +64,18 @@ pub fn start(app: AppHandle, zukai: Arc<Zukai>) -> Result<HookServer, String> {
 
     std::thread::spawn(move || {
         for mut req in server.incoming_requests() {
-            let Some(id) = hook_id(req.url(), &expected) else {
+            let Some((agent, id)) = parse_hook_url(req.url(), &expected) else {
                 // サーバーは 1 本のスレッドなので、合言葉の合わない相手の本文まで読むと、巨大な本文や遅い本文で本物の hook が止まる
                 let _ = req.respond(tiny_http::Response::empty(404));
                 continue;
             };
             let mut body = String::new();
             let _ = req.as_reader().read_to_string(&mut body);
-            // hook の応答を待つ間 claude は止まるので、解釈より先に返す
+            // hook の応答を待つ間エージェントは止まるので、解釈より先に返す
             let _ = req.respond(tiny_http::Response::empty(200));
 
             if let Ok(hook) = serde_json::from_str::<Value>(&body) {
-                if let Some(status) = to_status(&hook) {
+                if let Some(status) = agent.to_status(&hook) {
                     emit_status(&app, id, status);
                 }
                 explainer::on_hook(&app, &zukai, id, &hook);
@@ -76,71 +85,10 @@ pub fn start(app: AppHandle, zukai: Arc<Zukai>) -> Result<HookServer, String> {
     Ok(HookServer { port, token })
 }
 
-pub fn settings_json(hook: &HookServer, id: u32) -> String {
-    let url = format!("http://127.0.0.1:{}/hook/{}/{id}", hook.port, hook.token);
-    let hooks = json!([{ "type": "http", "url": url, "timeout": 5 }]);
-    json!({
-        "hooks": {
-            "UserPromptSubmit": [{ "hooks": hooks }],
-            "PreToolUse": [{ "hooks": hooks }],
-            "PostToolUse": [{ "hooks": hooks }],
-            // idle_prompt（入力待ちのまま放置）まで許可待ち扱いにしないよう絞る
-            "Notification": [{ "matcher": "permission_prompt", "hooks": hooks }],
-            "Stop": [{ "hooks": hooks }],
-        }
-    })
-    .to_string()
-}
-
-fn to_status(hook: &Value) -> Option<CharacterStatus> {
-    let text = |key: &str| hook[key].as_str().unwrap_or_default().to_string();
-    match hook["hook_event_name"].as_str()? {
-        "UserPromptSubmit" | "PostToolUse" => Some(CharacterStatus::Thinking { since: now_ms() }),
-        "PreToolUse" => Some(CharacterStatus::Working {
-            tool: text("tool_name"),
-            input: summarize(&hook["tool_input"]),
-        }),
-        "Notification" => Some(CharacterStatus::Waiting),
-        "Stop" => Some(CharacterStatus::Done { line: text("last_assistant_message") }),
-        _ => None,
-    }
-}
-
-fn summarize(tool_input: &Value) -> String {
-    ["command", "file_path", "pattern", "url", "description"]
-        .iter()
-        .find_map(|key| tool_input[*key].as_str())
-        .unwrap_or_default()
-        .to_string()
-}
-
-fn now_ms() -> u64 {
-    SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_millis() as u64)
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    fn status_of(hook: Value) -> Option<Value> {
-        to_status(&hook).map(|s| serde_json::to_value(s).unwrap())
-    }
-
-    #[test]
-    fn pre_tool_use_becomes_working_with_bash_command() {
-        let status = status_of(json!({
-            "hook_event_name": "PreToolUse",
-            "tool_name": "Bash",
-            "tool_input": { "command": "yarn test", "description": "run tests" }
-        }));
-        assert_eq!(status, Some(json!({ "kind": "working", "tool": "Bash", "input": "yarn test" })));
-    }
-
-    #[test]
-    fn stop_becomes_done_with_last_message() {
-        let status = status_of(json!({ "hook_event_name": "Stop", "last_assistant_message": "終わりました" }));
-        assert_eq!(status, Some(json!({ "kind": "done", "line": "終わりました" })));
-    }
+    use serde_json::json;
 
     #[test]
     fn dead_serializes_exit_code_in_camel_case() {
@@ -149,19 +97,19 @@ mod tests {
     }
 
     #[test]
-    fn hook_url_with_the_token_gives_the_id() {
-        assert_eq!(hook_id("/hook/abc/3", "abc"), Some(3));
+    fn hook_url_with_the_token_gives_the_agent_and_id() {
+        assert_eq!(parse_hook_url("/hook/abc/claude/3", "abc"), Some((Agent::Claude, 3)));
     }
 
     #[test]
     fn hook_url_without_the_token_is_rejected() {
-        assert_eq!(hook_id("/hook/3", "abc"), None);
-        assert_eq!(hook_id("/hook/xyz/3", "abc"), None);
-        assert_eq!(hook_id("/hook/abcd/3", "abc"), None);
+        assert_eq!(parse_hook_url("/hook/claude/3", "abc"), None);
+        assert_eq!(parse_hook_url("/hook/xyz/claude/3", "abc"), None);
+        assert_eq!(parse_hook_url("/hook/abcd/claude/3", "abc"), None);
     }
 
     #[test]
-    fn unknown_event_is_ignored() {
-        assert_eq!(status_of(json!({ "hook_event_name": "SessionStart" })), None);
+    fn hook_url_with_an_unknown_agent_is_rejected() {
+        assert_eq!(parse_hook_url("/hook/abc/unknown/3", "abc"), None);
     }
 }

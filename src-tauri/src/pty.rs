@@ -10,6 +10,7 @@ use tauri::ipc::{Channel, InvokeResponseBody};
 use tauri::{AppHandle, State};
 
 use crate::explainer::ZukaiState;
+use crate::agent::Agent;
 use crate::hook_server::{self, CharacterStatus, HookServer};
 
 struct Session {
@@ -166,24 +167,25 @@ pub fn pty_spawn_claude(
     // claude を直接起動すると、PATH がアプリ起動時に / で取り込んだものに固まり、mise などがプロジェクトごとに切り替える
     // node のバージョンが効かない。プロジェクトのフォルダで対話ログインシェルを通し、.zshrc に PATH を決めさせる
     // ponytail: "$@" は sh 系の書き方なので fish では動かない。fish の人が使うなら $argv に分岐する
+    let agent = Agent::Claude;
     let shell = std::env::var("SHELL").unwrap_or_else(|_| "/bin/zsh".to_owned());
     let mut cmd = CommandBuilder::new(shell);
-    cmd.args(["-ilc", "exec claude \"$@\"", "claude"]);
-    // -n を付けるとタイトルがその名前に固定され、作業内容の要約で claude を見分けられなくなる
-    if let Some(character) = character {
-        // ファイルパスの一部になるため、ディレクトリをまたぐ値は受け付けない
-        if !character.chars().all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-') {
-            return Err(format!("invalid character name: {character}"));
+    // コマンド名を -c の文字列に埋め込むと、シェルの記号として解釈されうるので $0 で渡す
+    cmd.args(["-ilc", "exec \"$0\" \"$@\"", agent.name()]);
+    let persona = match character {
+        Some(character) => {
+            // ファイルパスの一部になるため、ディレクトリをまたぐ値は受け付けない
+            if !character.chars().all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-') {
+                return Err(format!("invalid character name: {character}"));
+            }
+            // ponytail: キャラ定義は dev 用にリポジトリの characters/ を直接読む。配布するときはリソース同梱に置き換える
+            Some(Path::new(env!("CARGO_MANIFEST_DIR")).join(format!("../characters/{character}.md")))
         }
-        // ponytail: キャラ定義は dev 用にリポジトリの characters/ を直接読む。配布するときはリソース同梱に置き換える
-        let characters = Path::new(env!("CARGO_MANIFEST_DIR")).join("../characters");
-        cmd.arg("--append-system-prompt-file");
-        cmd.arg(characters.join(format!("{character}.md")));
-    }
+        None => None,
+    };
+    agent.configure(&mut cmd, &hook.url(agent, id), persona.as_deref());
     // /zukai などの skill が、ブラウザを開かず kotatsu の図解ペインに任せるための目印
     cmd.env("KOTATSU", "1");
-    cmd.arg("--settings");
-    cmd.arg(hook_server::settings_json(&hook, id));
     cmd.cwd(dir);
 
     spawn(&ptys, id, cmd, cols, rows, on_data, move |exit_code| {
