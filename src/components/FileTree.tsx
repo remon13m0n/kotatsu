@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import { buildTree, sortedEntries, type Tree } from "../files";
 import { gitFiles } from "../ipc";
 import type { Project } from "../types";
-import { usePoll } from "./GitPanel";
+import { showCopyMenu, usePoll } from "./GitPanel";
 
 type Props = {
   project: Project;
@@ -37,13 +37,14 @@ export function FileTree({ project, tick, onOpen }: Props) {
     <div className="git">
       <h2 className="sidebar-heading">{project.name} · FILES</h2>
       <ul className="tree" role="tree" aria-label="ファイル">
-        <Branch tree={tree} prefix="" depth={0} open={open} onToggle={toggle} onOpen={onOpen} />
+        <Branch dir={project.dir} tree={tree} prefix="" depth={0} open={open} onToggle={toggle} onOpen={onOpen} />
       </ul>
     </div>
   );
 }
 
 type BranchProps = {
+  dir: string;
   tree: Tree;
   prefix: string;
   depth: number;
@@ -53,7 +54,7 @@ type BranchProps = {
 };
 
 // 閉じたフォルダの中は描画しないので、ファイルが多いリポジトリでも開いた分しか DOM にならない
-function Branch({ tree, prefix, depth, open, onToggle, onOpen }: BranchProps) {
+function Branch({ dir, tree, prefix, depth, open, onToggle, onOpen }: BranchProps) {
   return sortedEntries(tree).map(([name, child]) => {
     const path = prefix + name;
     const expanded = child !== null && open.has(path);
@@ -65,6 +66,12 @@ function Branch({ tree, prefix, depth, open, onToggle, onOpen }: BranchProps) {
           style={{ paddingLeft: 8 + depth * 12 }}
           title={path}
           onClick={() => (child === null ? onOpen(path) : onToggle(path))}
+          onContextMenu={(e) =>
+            showCopyMenu(e, [
+              { text: "パスをコピー", value: () => `${dir}/${path}` },
+              { text: "相対パスをコピー", value: () => path },
+            ])
+          }
         >
           <span className="tree-arrow" aria-hidden="true">
             {child === null ? "" : expanded ? "▾" : "▸"}
@@ -73,7 +80,7 @@ function Branch({ tree, prefix, depth, open, onToggle, onOpen }: BranchProps) {
         </button>
         {expanded && (
           <ul role="group">
-            <Branch tree={child} prefix={`${path}/`} depth={depth + 1} open={open} onToggle={onToggle} onOpen={onOpen} />
+            <Branch dir={dir} tree={child} prefix={`${path}/`} depth={depth + 1} open={open} onToggle={onToggle} onOpen={onOpen} />
           </ul>
         )}
       </li>

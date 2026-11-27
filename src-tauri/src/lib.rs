@@ -118,10 +118,13 @@ pub fn run() {
             git::git_files,
             git::git_show,
             git::git_worktrees,
+            git::git_toplevel,
+            git::git_full_hash,
             files::existing_paths,
             files::read_text,
             files::read_project_file,
             files::read_project_image,
+            files::copy_text,
             explainer::set_auto_zukai,
             explainer::zukai_last_reply,
         ])

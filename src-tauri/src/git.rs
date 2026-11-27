@@ -35,6 +35,18 @@ pub async fn git_status(dir: String) -> Result<String, String> {
     git(&dir, &["status", "--porcelain=v1", "-z", "--branch", "--untracked-files=all"])
 }
 
+// porcelain のパスはルートからの相対なので、サブディレクトリを開いていても絶対パスにするにはルートが要る
+#[tauri::command]
+pub async fn git_toplevel(dir: String) -> Result<String, String> {
+    git(&dir, &["rev-parse", "--show-toplevel"]).map(|s| s.trim().to_owned())
+}
+
+// GRAPH は --oneline の短い ID しか持たないので、コピーするときだけ長い ID に引き直す
+#[tauri::command]
+pub async fn git_full_hash(dir: String, hash: String) -> Result<String, String> {
+    git(&dir, &["rev-parse", "--verify", "--end-of-options", &format!("{hash}^{{commit}}")]).map(|s| s.trim().to_owned())
+}
+
 #[tauri::command]
 pub async fn git_numstat(dir: String) -> Result<String, String> {
     git(&dir, &["diff", "HEAD", "--numstat", "-z", "--no-ext-diff", "--no-textconv"])

@@ -1,6 +1,7 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { Menu } from "@tauri-apps/api/menu";
+import { useEffect, useState, type FormEvent, type MouseEvent } from "react";
 import { isPartlyStaged, isStaged, parseNumstat, statusLetter, type FileChange } from "../git";
-import { gitCommit, gitLog, gitNumstat, gitStage } from "../ipc";
+import { copyText, gitCommit, gitLog, gitNumstat, gitFullHash, gitStage, gitToplevel } from "../ipc";
 import type { Project } from "../types";
 
 export const POLL_MS = 3000;
@@ -34,6 +35,23 @@ export function usePoll(
   }, [dir, load, tick]);
   // プロジェクトを切り替えた直後に、前のプロジェクトの結果を出さない
   return result?.dir === dir ? result : undefined;
+}
+
+// WebView の既定のメニューにはパスのコピーがないので、ネイティブのメニューに差し替える
+export function showCopyMenu(e: MouseEvent, items: { text: string; value: () => Promise<string> | string }[]) {
+  e.preventDefault();
+  Menu.new({
+    items: items.map(({ text, value }) => ({
+      text,
+      action: () => {
+        Promise.resolve(value())
+          .then(copyText)
+          .catch((err: unknown) => console.error("コピーできませんでした", err));
+      },
+    })),
+  })
+    .then((m) => m.popup())
+    .catch((err: unknown) => console.error("メニューを開けませんでした", err));
 }
 
 function splitPath(path: string): { name: string; parent: string } {
@@ -129,6 +147,12 @@ export function GitPanel({ project, files, error, tick, onChange, onOpenDiff, on
                 className="git-path"
                 title={`${f.path}（差分を見る）`}
                 onClick={() => onOpenDiff(f.path)}
+                onContextMenu={(e) =>
+                  showCopyMenu(e, [
+                    { text: "パスをコピー", value: () => gitToplevel(project.dir).then((root) => `${root}/${f.path}`) },
+                    { text: "相対パスをコピー", value: () => f.path },
+                  ])
+                }
               >
                 {name} <span className="git-parent">{parent}</span>
               </button>
@@ -168,6 +192,7 @@ export function GitPanel({ project, files, error, tick, onChange, onOpenDiff, on
               className="git-graph-line"
               title="このコミットの差分を見る"
               onClick={() => onOpenCommit(m[2], line.slice(m[1].length))}
+              onContextMenu={(e) => showCopyMenu(e, [{ text: "コミット ID をコピー", value: () => gitFullHash(project.dir, m[2]) }])}
             >
               {line}
             </button>

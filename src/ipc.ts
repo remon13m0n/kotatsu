@@ -49,6 +49,8 @@ export const gitNumstat = (dir: string) => invoke<string>("git_numstat", { dir }
 export const gitFiles = (dir: string) => invoke<string>("git_files", { dir });
 export const gitShow = (dir: string, rev: string) => invoke<string>("git_show", { dir, rev });
 export const gitLog = (dir: string) => invoke<string>("git_log", { dir });
+export const gitToplevel = (dir: string) => invoke<string>("git_toplevel", { dir });
+export const gitFullHash = (dir: string, hash: string) => invoke<string>("git_full_hash", { dir, hash });
 export const gitWorktrees = (dir: string) => invoke<string>("git_worktrees", { dir });
 export const gitStage = (dir: string, paths: string[], staged: boolean) =>
   invoke<void>("git_stage", { dir, paths, staged });
@@ -69,3 +71,4 @@ export const readProjectImage = (dir: string, path: string) =>
       }),
   );
 export const gitDiff = (dir: string, path: string) => invoke<string>("git_diff", { dir, path });
+export const copyText = (text: string) => invoke<void>("copy_text", { text });
