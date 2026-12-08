@@ -16,6 +16,7 @@ export type FileView = {
   title: string;
   diff: boolean;
   dir: string;
+  imageRoot?: string | Promise<string>;
   text?: string;
   error?: string;
   // 開いている間に読み直す方法。中身が変わらないものは持たない

@@ -5,11 +5,11 @@ import { copyText, gitCommit, gitLog, gitNumstat, gitFullHash, gitStage, gitTopl
 import type { Project } from "../types";
 import { isPrimaryModifier, PLATFORM } from "../shortcuts";
 
+import { startPolling, type Polled } from "../polling";
+
 export const POLL_MS = 3000;
 // git log --graph --oneline の行は、枝の記号のあとにコミットの ID が来る
 const COMMIT_LINE = /^([*|\\/ _.-]*)([0-9a-f]{7,40}) /;
-
-export type Polled = { dir: string; out?: string; error?: string };
 
 // claude や自分用ターミナルが裏で git を触っても追従できるよう、ファイル監視の代わりに一定間隔で読み直す
 // ponytail: 3 秒ごとのポーリング。大きなリポジトリで重くなったら notify クレートでの監視に替える
@@ -21,18 +21,7 @@ export function usePoll(
   const [result, setResult] = useState<Polled>();
   useEffect(() => {
     if (!dir) return;
-    let live = true;
-    const run = () =>
-      load(dir).then(
-        (out) => live && setResult({ dir, out }),
-        (e: unknown) => live && setResult({ dir, error: String(e) }),
-      );
-    run();
-    const timer = setInterval(run, POLL_MS);
-    return () => {
-      live = false;
-      clearInterval(timer);
-    };
+    return startPolling(dir, load, setResult, POLL_MS);
   }, [dir, load, tick]);
   // プロジェクトを切り替えた直後に、前のプロジェクトの結果を出さない
   return result?.dir === dir ? result : undefined;

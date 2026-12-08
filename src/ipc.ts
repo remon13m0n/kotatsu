@@ -76,5 +76,6 @@ export const readProjectImage = (dir: string, path: string) =>
   invoke<ArrayBuffer>("read_project_image", { dir, path }).then(toDataUrl(path));
 export const readImageAt = (dir: string, spec: string) =>
   invoke<ArrayBuffer>("read_image_at", { dir, spec }).then(toDataUrl(spec));
-export const gitDiff = (dir: string, path: string) => invoke<string>("git_diff", { dir, path });
+export const gitDiff = (dir: string, path: string, repoRelative: boolean) =>
+  invoke<string>("git_diff", { dir, path, repoRelative });
 export const copyText = (text: string) => invoke<void>("copy_text", { text });

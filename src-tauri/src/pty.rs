@@ -36,6 +36,7 @@ fn spawn(
     cols: u16,
     rows: u16,
     on_data: Channel,
+    shell_config: Option<tempfile::TempDir>,
     on_exit: impl FnOnce(u32) + Send + 'static,
 ) -> Result<(), String> {
     let pair = native_pty_system()
@@ -49,11 +50,10 @@ fn spawn(
     if std::env::var_os("LC_ALL").is_none() && std::env::var_os("LC_CTYPE").is_none() {
         cmd.env("LC_CTYPE", "UTF-8");
     }
-    let mut child = pair.slave.spawn_command(cmd).map_err(|e| e.to_string())?;
-    let killer = child.clone_killer();
-
     let mut reader = pair.master.try_clone_reader().map_err(|e| e.to_string())?;
     let mut writer = pair.master.take_writer().map_err(|e| e.to_string())?;
+    let mut child = pair.slave.spawn_command(cmd).map_err(|e| e.to_string())?;
+    let killer = child.clone_killer();
 
     // 子が入力を読まないと PTY への書き込みは止まる。pty_write はメインスレッドで動くので、そこで書くと画面ごと固まる
     let (input, queued) = mpsc::channel::<String>();
@@ -79,7 +79,9 @@ fn spawn(
                 }
             }
         }
-        on_exit(child.wait().map_or(1, |s| s.exit_code()));
+        let exit_code = child.wait().map_or(1, |s| s.exit_code());
+        drop(shell_config);
+        on_exit(exit_code);
     });
 
     ptys.sessions
@@ -104,9 +106,8 @@ add-zsh-hook preexec _kotatsu_preexec
 [[ -o login ]] || ZDOTDIR=$KOTATSU_USER_ZDOTDIR
 "#;
 
-fn install_zsh_title(cmd: &mut CommandBuilder) -> Result<(), String> {
-    let dir = std::env::temp_dir().join("kotatsu-zsh");
-    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+fn install_zsh_title(cmd: &mut CommandBuilder) -> Result<tempfile::TempDir, String> {
+    let dir = tempfile::Builder::new().prefix("kotatsu-zsh-").tempdir().map_err(|e| e.to_string())?;
     for name in ZSH_RC {
         let mut rc = format!(
             "ZDOTDIR=$KOTATSU_USER_ZDOTDIR\n\
@@ -121,15 +122,15 @@ fn install_zsh_title(cmd: &mut CommandBuilder) -> Result<(), String> {
             ".zlogin" => {}
             _ => rc.push_str("ZDOTDIR=$KOTATSU_ZDOTDIR\n"),
         }
-        std::fs::write(dir.join(name), rc).map_err(|e| e.to_string())?;
+        std::fs::write(dir.path().join(name), rc).map_err(|e| e.to_string())?;
     }
     let user = std::env::var("ZDOTDIR")
         .or_else(|_| std::env::var("HOME"))
         .map_err(|e| e.to_string())?;
     cmd.env("KOTATSU_USER_ZDOTDIR", user);
-    cmd.env("KOTATSU_ZDOTDIR", &dir);
-    cmd.env("ZDOTDIR", &dir);
-    Ok(())
+    cmd.env("KOTATSU_ZDOTDIR", dir.path());
+    cmd.env("ZDOTDIR", dir.path());
+    Ok(dir)
 }
 
 #[tauri::command]
@@ -143,10 +144,10 @@ pub fn pty_spawn(
     let id = ptys.next_id.fetch_add(1, Ordering::Relaxed);
     let mut cmd = CommandBuilder::new_default_prog();
     cmd.cwd(dir);
-    if cmd.get_shell().ends_with("/zsh") {
-        install_zsh_title(&mut cmd)?;
-    }
-    spawn(&ptys, id, cmd, cols, rows, on_data, |_| {})?;
+    let shell_config = cmd.get_shell().ends_with("/zsh")
+        .then(|| install_zsh_title(&mut cmd))
+        .transpose()?;
+    spawn(&ptys, id, cmd, cols, rows, on_data, shell_config, |_| {})?;
     Ok(id)
 }
 
@@ -189,7 +190,7 @@ pub fn pty_spawn_agent(
     agent.configure(&mut cmd, &hook.url(agent, id), persona.as_deref(), resume.as_deref())?;
     cmd.cwd(dir);
 
-    spawn(&ptys, id, cmd, cols, rows, on_data, move |exit_code| {
+    spawn(&ptys, id, cmd, cols, rows, on_data, None, move |exit_code| {
         hook_server::emit_status(&app, id, CharacterStatus::Dead { exit_code }, None);
     })?;
     Ok(id)
@@ -215,4 +216,47 @@ pub fn pty_kill(ptys: State<'_, Ptys>, zukai: State<'_, ZukaiState>, id: u32) {
         let _ = s.killer.kill();
     }
     zukai.0.forget(id);
+}
+
+#[cfg(all(test, unix))]
+mod tests {
+    use super::{Ptys, install_zsh_title, spawn, ZSH_RC};
+    use portable_pty::CommandBuilder;
+    use std::sync::mpsc;
+    use std::time::Duration;
+    use tauri::ipc::Channel;
+
+    #[test]
+    fn zsh_config_lives_until_its_own_pty_exits() {
+        let ptys = Ptys::default();
+        let (exited, exits) = mpsc::channel();
+        let start = |id| {
+            // シェルの個人設定に依存せず、終了するタイミングはテストから制御する。
+            let mut cmd = CommandBuilder::new("/bin/sh");
+            cmd.args(["-c", "read -r line && test -f \"$ZDOTDIR/.zshrc\""]);
+            let config = install_zsh_title(&mut cmd).unwrap();
+            let path = config.path().to_owned();
+            let exited = exited.clone();
+            spawn(&ptys, id, cmd, 80, 24, Channel::new(|_| Ok(())), Some(config), move |code| {
+                let _ = exited.send((id, code));
+            }).unwrap();
+            path
+        };
+        let first = start(1);
+        let second = start(2);
+        assert_ne!(first, second);
+        for rc in ZSH_RC {
+            assert!(first.join(rc).is_file());
+            assert!(second.join(rc).is_file());
+        }
+
+        for (id, path) in [(1, &first), (2, &second)] {
+            ptys.sessions.lock().unwrap()[&id].input.send("exit\n".into()).unwrap();
+            assert_eq!(exits.recv_timeout(Duration::from_secs(5)).unwrap(), (id, 0));
+            assert!(!path.exists());
+            if id == 1 {
+                assert!(second.join(".zshrc").is_file());
+            }
+        }
+    }
 }

@@ -10,7 +10,7 @@ import { Terminal } from "./components/Terminal";
 import { CHARACTER, GREETINGS, PLAIN_GREETINGS } from "./character";
 import { parseStatus, parseWorktrees, worktreeOf, type Worktree } from "./git";
 import { imageType } from "./files";
-import { gitDiff, gitShow, gitStatus, gitWorktrees, onExplainerUpdate, readProjectFile, readProjectImage, readImageAt, readText, onStatus, installedAgents, ptySpawnAgent, setAutoZukai, zukaiLastReply, checkUpdate, saveWorkspace } from "./ipc";
+import { gitDiff, gitShow, gitStatus, gitToplevel, gitWorktrees, onExplainerUpdate, readProjectFile, readProjectImage, readImageAt, readText, onStatus, installedAgents, ptySpawnAgent, setAutoZukai, zukaiLastReply, checkUpdate, saveWorkspace } from "./ipc";
 import { PLATFORM, shortcutCheatsheet, shortcutLabelsFor, shortcutOf, type Shortcut } from "./shortcuts";
 import { restoreSessions, type Workspace } from "./workspace";
 import {
@@ -238,8 +238,9 @@ function App({ saved }: { saved: Workspace }) {
     dir: string,
     live = true,
     toggle?: () => void,
+    imageRoot?: string | Promise<string>,
   ) {
-    const view: FileView = { title, diff, dir, reload: live ? load : undefined, toggle };
+    const view: FileView = { title, diff, dir, reload: live ? load : undefined, toggle, imageRoot };
     setFileView(dir, () => view);
     setPaneTab("file");
     setExplainerOpen(true);
@@ -250,13 +251,17 @@ function App({ saved }: { saved: Workspace }) {
       (e: unknown) => settle({ error: String(e) }),
     );
   }
-  // shortcut: git status のパスはリポジトリのルート基準なので、リポジトリの下のフォルダをプロジェクトとして開くと中身を読み違える。そう使う人が出たらルート基準で読むコマンドを足す
-  const openDiff = (dir: string, path: string) =>
-    showFile(path, true, () => gitDiff(dir, path), dir, true, () => openProjectFile(dir, path));
-  const openProjectFile = (dir: string, path: string) =>
-    imageType(path)
-      ? showFile(path, false, () => readProjectImage(dir, path), dir, false)
-      : showFile(path, false, () => readProjectFile(dir, path), dir, true, () => openDiff(dir, path));
+  const openDiff = (dir: string, path: string, repoRelative = true) =>
+    showFile(path, true, () => gitDiff(dir, path, repoRelative), dir, true, () => openProjectFile(dir, path, repoRelative));
+  const openProjectFile = (dir: string, path: string, repoRelative = false) => {
+    const root = repoRelative ? gitToplevel(dir) : dir;
+    if (imageType(path)) {
+      showFile(path, false, async () => readProjectImage(await root, path), dir, false);
+    } else {
+      showFile(path, false, async () => readProjectFile(await root, path), dir, true,
+        () => openDiff(dir, path, repoRelative), root);
+    }
+  };
   const openFile = (dir: string, spec: string) => {
     // claude やシェルのリンクは本体のフォルダ基準なので、worktree を見ていたら本体に戻さないと開いても表示されない
     setViewDirs(({ [dir]: _, ...rest }) => rest);
