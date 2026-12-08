@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { CheckMenuItem, Menu } from "@tauri-apps/api/menu";
 import type { Agent, CharacterStatus, Project } from "../types";
+import { PLATFORM, shortcutLabelsFor } from "../shortcuts";
 import { Face } from "./Portrait";
 
 export type SessionView = {
@@ -12,6 +13,7 @@ export type SessionView = {
 };
 export type GroupView = Project & { sessions: SessionView[] };
 export type SidebarTab = "projects" | "git" | "files";
+const SHORTCUT_LABELS = shortcutLabelsFor(PLATFORM);
 
 type Props = {
   groups: GroupView[];
@@ -109,7 +111,7 @@ export function Sidebar({
           className="sidebar-tab"
           aria-selected={tab === "projects"}
           aria-label={unread ? `ワークスペース（完了 ${unread} 件）` : "ワークスペース"}
-          title="ワークスペース（Cmd+Ctrl+W）"
+          title={`ワークスペース（${SHORTCUT_LABELS.sidebarProjects}）`}
           onClick={() => onTab("projects")}
         >
           <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -129,7 +131,7 @@ export function Sidebar({
           className="sidebar-tab"
           aria-selected={tab === "files"}
           aria-label="ファイル"
-          title="ファイル（Cmd+Ctrl+E）"
+          title={`ファイル（${SHORTCUT_LABELS.sidebarFiles}）`}
           onClick={() => onTab("files")}
         >
           <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -142,7 +144,7 @@ export function Sidebar({
           className="sidebar-tab"
           aria-selected={tab === "git"}
           aria-label={changes ? `Git（変更 ${changes} 件）` : "Git"}
-          title="Git（Cmd+Ctrl+G）"
+          title={`Git（${SHORTCUT_LABELS.sidebarGit}）`}
           onClick={() => onTab("git")}
         >
           <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">

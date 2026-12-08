@@ -3,6 +3,7 @@ import { useEffect, useState, type FormEvent, type MouseEvent } from "react";
 import { isPartlyStaged, isStaged, parseNumstat, statusLetter, type FileChange } from "../git";
 import { copyText, gitCommit, gitLog, gitNumstat, gitFullHash, gitStage, gitToplevel } from "../ipc";
 import type { Project } from "../types";
+import { isPrimaryModifier, PLATFORM } from "../shortcuts";
 
 export const POLL_MS = 3000;
 // git log --graph --oneline の行は、枝の記号のあとにコミットの ID が来る
@@ -173,7 +174,7 @@ export function GitPanel({ project, files, error, tick, onChange, onOpenDiff, on
           value={message}
           onChange={(e) => setMessage(e.target.value)}
           onKeyDown={(e) => {
-            if (e.key === "Enter" && e.metaKey) commit(e);
+            if (e.key === "Enter" && isPrimaryModifier(e, PLATFORM)) commit(e);
           }}
         />
         <button type="submit" disabled={!canCommit}>

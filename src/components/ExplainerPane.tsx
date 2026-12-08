@@ -129,7 +129,7 @@ export function ExplainerPane({ html, file, tab, color, onTab, onCloseFile, onCl
 }
 
 function isMarkdown(file: FileView): boolean {
-  // Cmd+クリックで開いたときは "a.md:12" のように行番号が付いてくる
+  // 主修飾キー+クリックで開いたときは "a.md:12" のように行番号が付いてくる
   return !file.diff && /\.(md|markdown)(:\d+)*$/i.test(file.title);
 }
 
