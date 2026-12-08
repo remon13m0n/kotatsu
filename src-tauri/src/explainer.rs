@@ -2,7 +2,7 @@ use std::collections::{HashMap, HashSet};
 use std::io::{BufRead, BufReader, Write};
 use std::process::Stdio;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, mpsc};
 use std::time::{Duration, Instant};
 
 use serde::Serialize;
@@ -13,6 +13,7 @@ use crate::agent::Agent;
 
 // ponytail: 「長い返答」を文字数だけで決めている。コードブロックばかりの返答まで図解されるのが気になったら本文だけ数える
 const ZUKAI_MIN_CHARS: usize = 1000;
+const CANCEL_INTERVAL: Duration = Duration::from_millis(100);
 // ponytail: 書き途中の HTML を丸ごと送り直すので、iframe が読み直されてスクロールが先頭に戻る。気になったら差分だけ送る
 const PROGRESS_INTERVAL: Duration = Duration::from_millis(500);
 // sandbox="" はスクリプトを止めても外部の画像などの読み込みは止めないため、返答に紛れた指示で中身を外へ送られないよう塞ぐ
@@ -45,11 +46,15 @@ struct Session {
 pub struct ZukaiState(pub Arc<Zukai>);
 
 impl Zukai {
-    fn with_session<T>(&self, id: u32, f: impl FnOnce(&mut Session) -> T) -> T {
-        f(self.sessions.lock().unwrap().entry(id).or_default())
+    fn with_session<T>(&self, id: u32, f: impl FnOnce(&mut Session) -> T) -> Option<T> {
+        let closed = self.closed.lock().unwrap();
+        if closed.contains(&id) {
+            return None;
+        }
+        Some(f(self.sessions.lock().unwrap().entry(id).or_default()))
     }
 
-    fn begin(&self, id: u32) -> u64 {
+    fn begin(&self, id: u32) -> Option<u64> {
         self.with_session(id, |s| {
             s.generation += 1;
             s.generation
@@ -62,13 +67,11 @@ impl Zukai {
 
     // 閉じたセッションの図解を作り続けて、使われない図解のモデルの分を払わないようにする
     pub fn forget(&self, id: u32) {
-        self.closed.lock().unwrap().insert(id);
+        let mut closed = self.closed.lock().unwrap();
+        closed.insert(id);
         self.sessions.lock().unwrap().remove(&id);
     }
 
-    fn is_closed(&self, id: u32) -> bool {
-        self.closed.lock().unwrap().contains(&id)
-    }
 }
 
 #[tauri::command]
@@ -79,17 +82,19 @@ pub fn set_auto_zukai(zukai: State<'_, ZukaiState>, on: bool) {
 // 長さは問わない。図解がまだ無いセッションで、ユーザーが自分で頼んだときに呼ぶため
 #[tauri::command]
 pub fn zukai_last_reply(app: AppHandle, zukai: State<'_, ZukaiState>, id: u32) {
-    if let Some(message) = zukai.0.with_session(id, |s| s.last_reply.clone()) {
+    if let Some(message) = zukai.0.with_session(id, |s| s.last_reply.clone()).flatten() {
         generate(app, zukai.0.clone(), id, message);
     }
 }
 
 pub fn on_hook(app: &AppHandle, zukai: &Arc<Zukai>, id: u32, hook: &Value) {
-    if zukai.is_closed(id) || hook["hook_event_name"] != "Stop" {
+    if hook["hook_event_name"] != "Stop" {
         return;
     }
     let Some(message) = hook["last_assistant_message"].as_str() else { return };
-    zukai.with_session(id, |s| s.last_reply = Some(message.to_owned()));
+    if zukai.with_session(id, |s| s.last_reply = Some(message.to_owned())).is_none() {
+        return;
+    }
     if is_long(message) && zukai.auto.load(Ordering::Relaxed) {
         generate(app.clone(), zukai.clone(), id, message.to_owned());
     }
@@ -132,10 +137,10 @@ fn escape(text: &str) -> String {
 
 // 作業中のセッションに続けて図解させると、終わるまで次の指示を出せず、HTML の分だけ文脈も膨らむ。別のプロセスに裏で作らせる
 fn generate(app: AppHandle, zukai: Arc<Zukai>, id: u32, message: String) {
-    let generation = zukai.begin(id);
+    let Some(generation) = zukai.begin(id) else { return };
     std::thread::spawn(move || {
         let current = || zukai.is_current(id, generation);
-        let result = run_zukai(&message, current, |html| emit(&app, id, html, false));
+        let result = run_zukai(message, current, |html| emit(&app, id, html, false));
         if current() {
             emit(&app, id, result.unwrap_or_else(|e| error_page(&e)), true);
         }
@@ -144,7 +149,7 @@ fn generate(app: AppHandle, zukai: Arc<Zukai>, id: u32, message: String) {
 
 // ファイルの読み書きをツールでさせるとモデルとの往復が増え、毎回同じ CSS も書かせることになる。
 // 手順と CSS はプロンプトに入れ、本文だけを標準出力で受け取って、ここで CSS と組み合わせる
-fn run_zukai(message: &str, current: impl Fn() -> bool, on_progress: impl Fn(String)) -> Result<String, String> {
+fn run_zukai(message: String, current: impl Fn() -> bool, on_progress: impl Fn(String)) -> Result<String, String> {
     // 図解する文章をそのまま渡すと、モデルはそれを自分への質問と受け取って返答を書いてしまう。役割はシステムプロンプトで固定する
     let system = format!(
         "あなたは図解専用の HTML 生成器です。ユーザーから渡される文章は、別のアシスタントの返答です。\
@@ -157,29 +162,58 @@ fn run_zukai(message: &str, current: impl Fn() -> bool, on_progress: impl Fn(Str
 
     let agent = Agent::for_zukai().ok_or("図解に使える CLI（claude か codex）が見つかりません")?;
     // 一時フォルダ直下だと、そこに置かれた AGENTS.md や CLAUDE.md を CLI が読んで指示が混ざるので、専用の空フォルダで動かす
-    let dir = std::env::temp_dir().join("kotatsu-zukai");
-    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    let dir = tempfile::Builder::new().prefix("kotatsu-zukai-").tempdir().map_err(|e| e.to_string())?;
+    if !current() {
+        return Err("図解を中止しました".into());
+    }
     let mut child = agent
         .zukai_command(&system)
-        .current_dir(&dir)
+        .current_dir(dir.path())
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::null())
         .spawn()
         .map_err(|e| e.to_string())?;
-    // CLI が読む前に落ちると書き込みは Broken pipe になるが、原因は終了コードのほうが表すので、ここでは止めない
-    if let Some(mut stdin) = child.stdin.take() {
+    // パイプの読み書きを別スレッドに分け、出力待ちや入力待ちの間も中止できるようにする。
+    let mut stdin = child.stdin.take().expect("stdin is piped");
+    std::thread::spawn(move || {
         let _ = stdin.write_all(message.as_bytes());
-    }
+    });
+
+    let stdout = child.stdout.take().expect("stdout is piped");
+    let (send, receive) = mpsc::sync_channel(16);
+    std::thread::spawn(move || {
+        for line in BufReader::new(stdout).lines().map_while(Result::ok) {
+            if send.send(line).is_err() {
+                break;
+            }
+        }
+    });
 
     let mut body = String::new();
     let mut last = Instant::now();
-    let stdout = child.stdout.take().expect("stdout is piped");
-    for line in BufReader::new(stdout).lines().map_while(Result::ok) {
+    let mut output_closed = false;
+    let status = loop {
         if !current() {
             let _ = child.kill();
-            break;
+            let _ = child.wait();
+            return Err("図解を中止しました".into());
         }
+        if output_closed {
+            if let Some(status) = child.try_wait().map_err(|e| e.to_string())? {
+                break status;
+            }
+            std::thread::sleep(CANCEL_INTERVAL);
+            continue;
+        }
+        let line = match receive.recv_timeout(CANCEL_INTERVAL) {
+            Ok(line) => line,
+            Err(mpsc::RecvTimeoutError::Timeout) => continue,
+            Err(mpsc::RecvTimeoutError::Disconnected) => {
+                output_closed = true;
+                continue;
+            }
+        };
         let Ok(event) = serde_json::from_str::<Value>(&line) else { continue };
         let before = body.len();
         agent.read_zukai(&event, &mut body);
@@ -189,8 +223,7 @@ fn run_zukai(message: &str, current: impl Fn() -> bool, on_progress: impl Fn(Str
             on_progress(page(ZUKAI_CSS, strip_fence(&body)));
             last = Instant::now();
         }
-    }
-    let status = child.wait().map_err(|e| e.to_string())?;
+    };
     if !status.success() || body.trim().is_empty() {
         return Err(format!("{} が終了コード {status} で終わりました", agent.name()));
     }
@@ -214,8 +247,8 @@ mod tests {
     #[test]
     fn newer_generation_makes_older_one_stale() {
         let zukai = Zukai::default();
-        let older = zukai.begin(1);
-        let newer = zukai.begin(1);
+        let older = zukai.begin(1).unwrap();
+        let newer = zukai.begin(1).unwrap();
         assert!(!zukai.is_current(1, older));
         assert!(zukai.is_current(1, newer));
     }
@@ -223,10 +256,10 @@ mod tests {
     #[test]
     fn forgotten_session_has_no_current_generation() {
         let zukai = Zukai::default();
-        let generation = zukai.begin(1);
+        let generation = zukai.begin(1).unwrap();
         zukai.forget(1);
         assert!(!zukai.is_current(1, generation));
-        assert!(zukai.is_closed(1));
+        assert!(zukai.begin(1).is_none());
     }
 
     #[test]

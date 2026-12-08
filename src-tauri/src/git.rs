@@ -18,6 +18,21 @@ pub fn git(dir: &str, args: &[&str]) -> Result<String, String> {
     }
 }
 
+async fn git_poll(dir: String, args: &'static [&'static str]) -> Result<String, String> {
+    tauri::async_runtime::spawn_blocking(move || git(&dir, args))
+        .await
+        .map_err(|e| e.to_string())?
+}
+
+fn repo_path(dir: &str, flag: &str) -> Result<String, String> {
+    git(dir, &["rev-parse", flag]).map(|mut path| {
+        if path.ends_with('\n') {
+            path.pop();
+        }
+        path
+    })
+}
+
 // porcelain や numstat が出すパスはリポジトリのルートからの相対なので、
 // サブディレクトリを開いていても同じパスで指せるよう pathspec をルート基準・文字どおりにする
 fn top(path: &str) -> String {
@@ -32,13 +47,13 @@ fn top(path: &str) -> String {
 
 #[tauri::command]
 pub async fn git_status(dir: String) -> Result<String, String> {
-    git(&dir, &["status", "--porcelain=v1", "-z", "--branch", "--untracked-files=all"])
+    git_poll(dir, &["status", "--porcelain=v1", "-z", "--branch", "--untracked-files=all"]).await
 }
 
 // porcelain のパスはルートからの相対なので、サブディレクトリを開いていても絶対パスにするにはルートが要る
 #[tauri::command]
 pub async fn git_toplevel(dir: String) -> Result<String, String> {
-    git(&dir, &["rev-parse", "--show-toplevel"]).map(|s| s.trim().to_owned())
+    repo_path(&dir, "--show-toplevel")
 }
 
 // GRAPH は --oneline の短い ID しか持たないので、コピーするときだけ長い ID に引き直す
@@ -49,18 +64,25 @@ pub async fn git_full_hash(dir: String, hash: String) -> Result<String, String> 
 
 #[tauri::command]
 pub async fn git_numstat(dir: String) -> Result<String, String> {
-    git(&dir, &["diff", "HEAD", "--numstat", "-z", "--no-ext-diff", "--no-textconv"])
+    git_poll(dir, &["diff", "HEAD", "--numstat", "-z", "--no-ext-diff", "--no-textconv"]).await
 }
 
 // 未追跡のファイルは diff に出ないので、中身を丸ごと追加として見せる。HEAD のないリポジトリも同じ扱いにする
 #[tauri::command]
-pub async fn git_diff(dir: String, path: String) -> Result<String, String> {
-    match git(&dir, &["diff", "HEAD", "--no-ext-diff", "--no-textconv", "--", &top(&path)]) {
+pub async fn git_diff(dir: String, path: String, repo_relative: Option<bool>) -> Result<String, String> {
+    tauri::async_runtime::spawn_blocking(move || diff(&dir, path, repo_relative.unwrap_or(true)))
+        .await
+        .map_err(|e| e.to_string())?
+}
+
+fn diff(dir: &str, path: String, repo_relative: bool) -> Result<String, String> {
+    let root = repo_path(dir, "--show-toplevel")?;
+    let path = if repo_relative { path } else { repo_path(dir, "--show-prefix")? + &path };
+    match git(&root, &["diff", "HEAD", "--no-ext-diff", "--no-textconv", "--", &top(&path)]) {
         Ok(diff) if !diff.is_empty() => Ok(diff),
         // コミットや checkout で変更がなくなった追跡済みのファイルまで、全行を追加として見せない
-        Ok(_) if git(&dir, &["ls-files", "--error-unmatch", "--", &top(&path)]).is_ok() => Ok(String::new()),
+        Ok(_) if git(&root, &["ls-files", "--error-unmatch", "--", &top(&path)]).is_ok() => Ok(String::new()),
         _ => {
-            let root = git(&dir, &["rev-parse", "--show-toplevel"])?.trim().to_owned();
             let text = crate::files::read_in_project(&root, &path)?;
             let body: String = text.lines().map(|l| format!("+{l}\n")).collect();
             Ok(format!("diff --git a/{path} b/{path}\n--- /dev/null\n+++ b/{path}\n@@ -0,0 +1,{} @@\n{body}", text.lines().count()))
@@ -71,7 +93,7 @@ pub async fn git_diff(dir: String, path: String) -> Result<String, String> {
 // フォルダごとに読みながら .gitignore を効かせるには check-ignore を何度も呼ぶことになるので、git に一覧ごと任せる
 #[tauri::command]
 pub async fn git_files(dir: String) -> Result<String, String> {
-    git(&dir, &["ls-files", "-z", "--cached", "--others", "--exclude-standard", "--deduplicate"])
+    git_poll(dir, &["ls-files", "-z", "--cached", "--others", "--exclude-standard", "--deduplicate"]).await
 }
 
 // 画面から来た文字列を git の引数に渡すので、--output=... のようなオプションに化けないよう 16 進数だけを受け付ける
@@ -93,15 +115,15 @@ pub async fn git_show(dir: String, rev: String) -> Result<String, String> {
 
 #[tauri::command]
 pub async fn git_log(dir: String) -> Result<String, String> {
-    git(
-        &dir,
+    git_poll(
+        dir,
         &["log", "--graph", "--oneline", "--decorate=short", "--color=never", "-n", "30"],
-    )
+    ).await
 }
 
 #[tauri::command]
 pub async fn git_worktrees(dir: String) -> Result<String, String> {
-    git(&dir, &["worktree", "list", "--porcelain", "-z"])
+    git_poll(dir, &["worktree", "list", "--porcelain", "-z"]).await
 }
 
 #[tauri::command]
@@ -124,7 +146,7 @@ pub async fn git_commit(dir: String, message: String) -> Result<(), String> {
 
 #[cfg(test)]
 mod tests {
-    use super::{git, git_diff, is_commit_hash};
+    use super::{diff, git, git_diff, is_commit_hash};
 
     #[test]
     fn accepts_only_hex_commit_ids() {
@@ -134,16 +156,45 @@ mod tests {
     }
 
     #[test]
+    fn diff_from_subdirectory_honors_both_path_origins() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path().to_str().unwrap();
+        git(root, &["init", "-q"]).unwrap();
+        let sub = dir.path().join("sub ");
+        std::fs::create_dir(&sub).unwrap();
+        std::fs::write(sub.join("item.txt"), "added\n").unwrap();
+        let sub = sub.to_str().unwrap();
+
+        let from_status = diff(sub, "sub /item.txt".into(), true).unwrap();
+        let from_tree = diff(sub, "item.txt".into(), false).unwrap();
+        assert_eq!(from_status, from_tree);
+        assert!(from_tree.ends_with("\n+added\n"));
+    }
+
+    #[test]
     fn untracked_file_is_shown_as_all_added() {
-        let dir = std::env::temp_dir().join(format!("kotatsu-git-diff-{}", std::process::id()));
-        std::fs::create_dir_all(&dir).unwrap();
-        let d = dir.to_string_lossy().into_owned();
-        git(&d, &["init", "-q"]).unwrap();
-        std::fs::write(dir.join("new.txt"), "a\nb\n").unwrap();
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path().to_str().unwrap();
+        git(root, &["init", "-q", "--template="]).unwrap();
+        assert_untracked_diff(root);
 
-        let diff = tauri::async_runtime::block_on(git_diff(d, "new.txt".into()));
+        std::fs::write(dir.path().join("tracked.txt"), "original\n").unwrap();
+        git(root, &["add", "--", "tracked.txt"]).unwrap();
+        git(root, &[
+            "-c", "user.name=Kotatsu Test",
+            "-c", "user.email=kotatsu@example.invalid",
+            "-c", "commit.gpgSign=false",
+            "commit", "-qm", "Initial commit",
+        ]).unwrap();
+        assert_untracked_diff(root);
 
-        std::fs::remove_dir_all(&dir).unwrap();
+        let diff = tauri::async_runtime::block_on(git_diff(root.into(), "tracked.txt".into(), None));
+        assert_eq!(diff.unwrap(), "");
+    }
+
+    fn assert_untracked_diff(root: &str) {
+        std::fs::write(std::path::Path::new(root).join("new.txt"), "a\nb\n").unwrap();
+        let diff = tauri::async_runtime::block_on(git_diff(root.into(), "new.txt".into(), None));
         assert_eq!(
             diff.unwrap(),
             "diff --git a/new.txt b/new.txt\n--- /dev/null\n+++ b/new.txt\n@@ -0,0 +1,2 @@\n+a\n+b\n"

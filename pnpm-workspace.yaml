@@ -1,0 +1,10 @@
+# Newly published packages get one day to be reviewed before they can resolve.
+minimumReleaseAge: 1440
+minimumReleaseAgeStrict: true
+
+# Require explicit review before dependency lifecycle scripts can run.
+strictDepBuilds: true
+allowBuilds: {}
+
+# Disallow transitive dependencies from switching to Git or direct tarball sources.
+blockExoticSubdeps: true
