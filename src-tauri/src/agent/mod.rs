@@ -32,10 +32,16 @@ impl Agent {
         Self::ALL.into_iter().find(|a| a.name() == name)
     }
 
-    pub fn configure(self, cmd: &mut CommandBuilder, hook_url: &str, persona: Option<&Path>) -> Result<(), String> {
+    pub fn configure(
+        self,
+        cmd: &mut CommandBuilder,
+        hook_url: &str,
+        persona: Option<&Path>,
+        resume: Option<&str>,
+    ) -> Result<(), String> {
         match self {
-            Agent::Claude => claude::configure(cmd, hook_url, persona),
-            Agent::Codex => codex::configure(cmd, hook_url, persona),
+            Agent::Claude => claude::configure(cmd, hook_url, persona, resume),
+            Agent::Codex => codex::configure(cmd, hook_url, persona, resume),
         }
     }
 
@@ -68,6 +74,11 @@ impl Agent {
     }
 }
 
+// 引数としてそのまま CLI に渡すので、- で始まる値などがオプションとして読まれないよう UUID の文字だけを通す
+pub fn is_session_id(id: &str) -> bool {
+    !id.is_empty() && !id.starts_with('-') && id.chars().all(|c| c.is_ascii_hexdigit() || c == '-')
+}
+
 // PATH は起動時にログインシェルのものを取り込んであるので、シェルを通さずに探せる
 #[tauri::command]
 pub fn installed_agents() -> Vec<Agent> {
@@ -76,4 +87,22 @@ pub fn installed_agents() -> Vec<Agent> {
         .into_iter()
         .filter(|a| std::env::split_paths(&path).any(|dir| dir.join(a.name()).is_file()))
         .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::is_session_id;
+
+    #[test]
+    fn accepts_a_uuid_as_session_id() {
+        assert!(is_session_id("0f3c2a9e-7b1d-4c5e-9a8f-1d2e3f4a5b6c"));
+    }
+
+    #[test]
+    fn rejects_values_that_could_be_read_as_options_or_paths() {
+        assert!(!is_session_id(""));
+        assert!(!is_session_id("--dangerously-skip-permissions"));
+        assert!(!is_session_id("../x"));
+        assert!(!is_session_id("abc def"));
+    }
 }

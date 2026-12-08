@@ -5,6 +5,7 @@ mod git;
 mod hook_server;
 mod pty;
 mod updater;
+mod workspace;
 
 use std::sync::Arc;
 
@@ -145,6 +146,8 @@ pub fn run() {
             explainer::set_auto_zukai,
             explainer::zukai_last_reply,
             updater::check_update,
+            workspace::load_workspace,
+            workspace::save_workspace,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

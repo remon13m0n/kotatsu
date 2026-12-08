@@ -20,9 +20,12 @@ pub enum CharacterStatus {
 }
 
 #[derive(Serialize, Clone)]
+#[serde(rename_all = "camelCase")]
 struct StatusEvent {
     id: u32,
     status: CharacterStatus,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    session_id: Option<String>,
 }
 
 pub struct HookServer {
@@ -38,8 +41,9 @@ impl HookServer {
     }
 }
 
-pub fn emit_status(app: &AppHandle, id: u32, status: CharacterStatus) {
-    let _ = app.emit("status", StatusEvent { id, status });
+// session_id は再起動後に resume で開き直すために画面側で覚えさせる。/clear で変わるので毎回送る
+pub fn emit_status(app: &AppHandle, id: u32, status: CharacterStatus, session_id: Option<String>) {
+    let _ = app.emit("status", StatusEvent { id, status, session_id });
 }
 
 // 乱数のためだけにクレートを足さないよう、/dev/urandom を直接読む
@@ -77,7 +81,7 @@ pub fn start(app: AppHandle, zukai: Arc<Zukai>) -> Result<HookServer, String> {
 
             if let Ok(hook) = serde_json::from_str::<Value>(&body) {
                 if let Some(status) = agent.to_status(&hook) {
-                    emit_status(&app, id, status);
+                    emit_status(&app, id, status, hook["session_id"].as_str().map(str::to_owned));
                 }
                 explainer::on_hook(&app, &zukai, id, &hook);
             }

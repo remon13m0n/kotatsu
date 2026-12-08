@@ -9,7 +9,7 @@ export type CharacterStatus =
   | { kind: "done"; line: string }
   | { kind: "dead"; exitCode: number };
 
-export type StatusEvent = { id: PtyId; status: CharacterStatus };
+export type StatusEvent = { id: PtyId; status: CharacterStatus; sessionId?: string };
 
 // dir は開いたプロジェクトのフォルダで、Markdown の画像の相対パスもここから解決する。画像のときは text に data: URL が入る
 export type FileView = {
@@ -34,4 +34,5 @@ export type Session = { key: number; dir: string; n: number };
 export const AGENTS = ["claude", "codex"] as const;
 export type Agent = (typeof AGENTS)[number];
 
-export type AgentSession = Session & { agent: Agent; persona: boolean };
+// resume は前回の起動で使っていた CLI のセッション ID で、開くときに続きから始めるのに使う
+export type AgentSession = Session & { agent: Agent; persona: boolean; resume?: string };

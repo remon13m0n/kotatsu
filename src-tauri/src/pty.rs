@@ -10,7 +10,7 @@ use tauri::ipc::{Channel, InvokeResponseBody};
 use tauri::{AppHandle, State};
 
 use crate::explainer::ZukaiState;
-use crate::agent::Agent;
+use crate::agent::{self, Agent};
 use crate::hook_server::{self, CharacterStatus, HookServer};
 
 struct Session {
@@ -165,10 +165,14 @@ pub fn pty_spawn_agent(
     agent: Agent,
     dir: String,
     character: Option<String>,
+    resume: Option<String>,
     cols: u16,
     rows: u16,
     on_data: Channel,
 ) -> Result<u32, String> {
+    if let Some(id) = resume.as_deref().filter(|id| !agent::is_session_id(id)) {
+        return Err(format!("invalid session id: {id}"));
+    }
     // hook の URL に埋め込むため、起動前に ID を決める
     let id = ptys.next_id.fetch_add(1, Ordering::Relaxed);
 
@@ -189,11 +193,11 @@ pub fn pty_spawn_agent(
         }
         None => None,
     };
-    agent.configure(&mut cmd, &hook.url(agent, id), persona.as_deref())?;
+    agent.configure(&mut cmd, &hook.url(agent, id), persona.as_deref(), resume.as_deref())?;
     cmd.cwd(dir);
 
     spawn(&ptys, id, cmd, cols, rows, on_data, move |exit_code| {
-        hook_server::emit_status(&app, id, CharacterStatus::Dead { exit_code });
+        hook_server::emit_status(&app, id, CharacterStatus::Dead { exit_code }, None);
     })?;
     Ok(id)
 }

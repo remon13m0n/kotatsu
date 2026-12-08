@@ -22,12 +22,15 @@ function spawner(
 }
 
 export const ptySpawn = (dir: string) => spawner("pty_spawn", { dir });
-export const ptySpawnAgent = (dir: string, agent: Agent, persona: boolean) =>
-  spawner("pty_spawn_agent", { dir, agent, character: persona ? CHARACTER : null });
+export const ptySpawnAgent = (dir: string, agent: Agent, persona: boolean, resume?: string) =>
+  spawner("pty_spawn_agent", { dir, agent, character: persona ? CHARACTER : null, resume: resume ?? null });
 
 export const installedAgents = () => invoke<Agent[]>("installed_agents");
 
 export const checkUpdate = () => invoke<void>("check_update");
+
+export const loadWorkspace = () => invoke<string | null>("load_workspace");
+export const saveWorkspace = (json: string) => invoke<void>("save_workspace", { json });
 
 export const ptyWrite = (id: PtyId, data: string) =>
   invoke<void>("pty_write", { id, data });

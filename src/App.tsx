@@ -10,8 +10,9 @@ import { Terminal } from "./components/Terminal";
 import { CHARACTER, GREETINGS, PLAIN_GREETINGS } from "./character";
 import { parseStatus, parseWorktrees, worktreeOf, type Worktree } from "./git";
 import { imageType } from "./files";
-import { gitDiff, gitShow, gitStatus, gitWorktrees, onExplainerUpdate, readProjectFile, readProjectImage, readImageAt, readText, onStatus, installedAgents, ptySpawnAgent, setAutoZukai, zukaiLastReply, checkUpdate } from "./ipc";
+import { gitDiff, gitShow, gitStatus, gitWorktrees, onExplainerUpdate, readProjectFile, readProjectImage, readImageAt, readText, onStatus, installedAgents, ptySpawnAgent, setAutoZukai, zukaiLastReply, checkUpdate, saveWorkspace } from "./ipc";
 import { CHEATSHEET, shortcutOf, type Shortcut } from "./shortcuts";
+import { restoreSessions, type Workspace } from "./workspace";
 import {
   AGENTS,
   type Agent,
@@ -84,17 +85,20 @@ function without<V>(record: Record<number, V>, keys: number[]): Record<number, V
   return next;
 }
 
-function App() {
+function App({ saved }: { saved: Workspace }) {
   // モジュール変数にすると、開発中のホットリロードでモジュールだけ読み直されて 0 に戻り、
   // 残っている state の key と重なる。state と一緒に保持される ref に置く
-  const nextKey = useRef(0);
-  const [projects, setProjects] = useState<Project[]>([]);
+  // 前回開いていたワークスペースとセッションは起動時に一度だけ読み、state の初期値にする
+  const [initial] = useState(() => ({ projects: saved.projects, sessions: restoreSessions(saved.sessions) }));
+  const nextKey = useRef(initial.sessions.length);
+  const [projects, setProjects] = useState<Project[]>(initial.projects);
   // セッションを全部閉じてもプロジェクトに留まれるよう、選択中のセッションとは別に持つ
   const [chosenDir, setCurrentDir] = useState<string>();
-  const [sessions, setSessions] = useState<AgentSession[]>([]);
+  const [sessions, setSessions] = useState<AgentSession[]>(initial.sessions);
   const [chosenKey, setSelected] = useState<number>();
   const [ptyIds, setPtyIds] = useState<Record<number, PtyId>>({});
   const [titles, setTitles] = useState<Record<number, string>>({});
+  const [sessionIds, setSessionIds] = useState<Record<number, string>>({});
   const [statuses, setStatuses] = useState<Record<PtyId, CharacterStatus>>({});
   const [lastLines, setLastLines] = useState<Record<PtyId, string>>({});
   // 選んだだけで既読にすると、別のアプリを見ている間に選択中のセッションが終わっても気づけないため、ターミナルを触るまで残す
@@ -164,8 +168,12 @@ function App() {
   const repo = gitState?.out === undefined ? undefined : parseStatus(gitState.out);
   const changes = repo?.files;
 
-  const handleStatus = useEffectEvent(({ id, status }: StatusEvent) => {
+  const handleStatus = useEffectEvent(({ id, status, sessionId }: StatusEvent) => {
     if (!liveIds.current.has(id)) return;
+    if (sessionId !== undefined) {
+      const owner = sessions.find((s) => ptyIds[s.key] === id);
+      if (owner && sessionIds[owner.key] !== sessionId) setSessionIds((prev) => ({ ...prev, [owner.key]: sessionId }));
+    }
     setStatuses((prev) => ({ ...prev, [id]: status }));
     if (status.kind === "done") {
       setLastLines((prev) => ({ ...prev, [id]: status.line }));
@@ -273,6 +281,20 @@ function App() {
     e.preventDefault();
     run(shortcut);
   });
+
+  // 更新の再起動などで閉じても続きから開けるよう、開いているものが変わるたびに書いておく
+  useEffect(() => {
+    const workspace: Workspace = {
+      projects,
+      sessions: sessions.map(({ key, dir, agent, persona, resume }) => ({
+        dir,
+        agent,
+        persona,
+        sessionId: sessionIds[key] ?? resume,
+      })),
+    };
+    saveWorkspace(JSON.stringify(workspace)).catch((err: unknown) => console.error("ワークスペースを保存できませんでした", err));
+  }, [projects, sessions, sessionIds]);
 
   useEffect(() => {
     installedAgents()
@@ -425,6 +447,7 @@ function App() {
     const ids = keys.map((key) => ptyIds[key]).filter((id) => id !== undefined);
     setPtyIds((prev) => without(prev, keys));
     setTitles((prev) => without(prev, keys));
+    setSessionIds((prev) => without(prev, keys));
     setStatuses((prev) => without(prev, ids));
     setLastLines((prev) => without(prev, ids));
     setUnread((prev) => without(prev, ids));
@@ -669,7 +692,7 @@ function App() {
               <Terminal
                 key={s.key}
                 dir={s.dir}
-                spawn={ptySpawnAgent(s.dir, s.agent, s.persona)}
+                spawn={ptySpawnAgent(s.dir, s.agent, s.persona, s.resume)}
                 onSpawn={(id) => {
                   liveIds.current.add(id);
                   setPtyIds((prev) => ({ ...prev, [s.key]: id }));

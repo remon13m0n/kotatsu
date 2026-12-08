@@ -13,8 +13,12 @@ const EVENTS: [&str; 6] = ["UserPromptSubmit", "PreToolUse", "PostToolUse", "Per
 // 文字列は固定にし、セッションごとに変わる URL は環境変数で渡す
 const HOOK_COMMAND: &str = r#"curl -s -m 5 --data-binary @- "$KOTATSU_HOOK_URL" >/dev/null"#;
 
-pub fn configure(cmd: &mut CommandBuilder, hook_url: &str, persona: Option<&Path>) -> Result<(), String> {
+pub fn configure(cmd: &mut CommandBuilder, hook_url: &str, persona: Option<&Path>, resume: Option<&str>) -> Result<(), String> {
     cmd.env("KOTATSU_HOOK_URL", hook_url);
+    // resume はサブコマンドなので、-c の設定より前に置く。ID は位置引数なので最後に足す
+    if resume.is_some() {
+        cmd.arg("resume");
+    }
     // 既定のタイトルは「動作中の記号 | スレッド名 | フォルダ名」で、自動で付く要約が入らない。
     // kotatsu はタイトルをセッション名に使うので、要約だけを出させる
     cmd.arg("-c");
@@ -28,6 +32,9 @@ pub fn configure(cmd: &mut CommandBuilder, hook_url: &str, persona: Option<&Path
         cmd.arg("-c");
         // model_instructions_file は codex 本来の指示を丸ごと置き換えるので、こちらを使う。ユーザーが config.toml に書いた developer_instructions はこの値で上書きされる
         cmd.arg(format!("developer_instructions={}", toml_string(&text)));
+    }
+    if let Some(id) = resume {
+        cmd.arg(id);
     }
     Ok(())
 }
