@@ -35,6 +35,9 @@ const AGENT_KEY = "agent";
 
 const BUSY: ReadonlySet<CharacterStatus["kind"]> = new Set(["thinking", "talking", "working", "waiting"]);
 
+// resume する会話が消えていると、claude も codex もすぐにエラーで終わる。作業中に落ちたものまで閉じないよう、起動直後だけをそうみなす
+const RESUME_FAILS_WITHIN_MS = 30_000;
+
 // 閉じたあとに番号が重ならないよう、残っている中の最大値の次にする
 const nextNumber = (list: Session[], dir: string) =>
   Math.max(0, ...list.filter((s) => s.dir === dir).map((s) => s.n)) + 1;
@@ -136,6 +139,9 @@ function App({ saved }: { saved: Workspace }) {
   const streaming = useRef(new Set<PtyId>());
   // 閉じたあとに届く停止の通知や図解で、消した記録が作り直されないよう、開いているセッションの分だけ受け付ける
   const liveIds = useRef(new Set<PtyId>());
+  const spawnedAt = useRef(new Map<number, number>());
+  // 前の会話が見つからず閉じたセッションの名前。起動時に全部消えていても、知らせは 1 つにまとめる
+  const [lost, setLost] = useState<string[]>([]);
 
   // 閉じたものを指したままにならないよう、選択は描画のたびに今の一覧から決める。
   // 閉じる側で次の選択を計算すると、確認ダイアログを待つ間に一覧が変わったとき古い一覧で決めてしまう
@@ -170,6 +176,20 @@ function App({ saved }: { saved: Workspace }) {
 
   const handleStatus = useEffectEvent(({ id, status, sessionId }: StatusEvent) => {
     if (!liveIds.current.has(id)) return;
+    if (status.kind === "dead" && status.exitCode !== 0) {
+      const failed = sessions.find((s) => ptyIds[s.key] === id);
+      const startedAt = failed && spawnedAt.current.get(failed.key);
+      if (
+        failed?.resume !== undefined &&
+        sessionIds[failed.key] === undefined &&
+        startedAt !== undefined &&
+        Date.now() - startedAt < RESUME_FAILS_WITHIN_MS
+      ) {
+        removeSessions([failed]);
+        setLost((prev) => [...prev, sessionName(failed)]);
+        return;
+      }
+    }
     if (sessionId !== undefined) {
       const owner = sessions.find((s) => ptyIds[s.key] === id);
       if (owner && sessionIds[owner.key] !== sessionId) setSessionIds((prev) => ({ ...prev, [owner.key]: sessionId }));
@@ -452,6 +472,7 @@ function App({ saved }: { saved: Workspace }) {
     setLastLines((prev) => without(prev, ids));
     setUnread((prev) => without(prev, ids));
     setExplainers((prev) => without(prev, ids));
+    for (const key of keys) spawnedAt.current.delete(key);
     for (const id of ids) {
       streaming.current.delete(id);
       liveIds.current.delete(id);
@@ -679,6 +700,14 @@ function App({ saved }: { saved: Workspace }) {
           />
         </Sidebar>
         <main className="main">
+          {lost.length > 0 && (
+            <p className="notice">
+              前の会話が見つからなかったので閉じました: {lost.join("、")}
+              <button type="button" aria-label="お知らせを閉じる" onClick={() => setLost([])}>
+                ×
+              </button>
+            </p>
+          )}
           <div className="agent-area">
             {projects.length === 0 && (
               <p className="empty">「+ ワークスペースを開く」（Cmd+O）でフォルダを選ぶと、{persona ? CHARACTER : agent} が手伝います。</p>
@@ -695,6 +724,7 @@ function App({ saved }: { saved: Workspace }) {
                 spawn={ptySpawnAgent(s.dir, s.agent, s.persona, s.resume)}
                 onSpawn={(id) => {
                   liveIds.current.add(id);
+                  spawnedAt.current.set(s.key, Date.now());
                   setPtyIds((prev) => ({ ...prev, [s.key]: id }));
                 }}
                 onTitle={(t) => setTitles((prev) => ({ ...prev, [s.key]: t }))}
