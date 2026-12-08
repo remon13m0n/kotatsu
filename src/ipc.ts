@@ -27,6 +27,8 @@ export const ptySpawnAgent = (dir: string, agent: Agent, persona: boolean) =>
 
 export const installedAgents = () => invoke<Agent[]>("installed_agents");
 
+export const checkUpdate = () => invoke<void>("check_update");
+
 export const ptyWrite = (id: PtyId, data: string) =>
   invoke<void>("pty_write", { id, data });
 

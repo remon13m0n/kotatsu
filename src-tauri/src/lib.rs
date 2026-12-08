@@ -4,12 +4,16 @@ mod files;
 mod git;
 mod hook_server;
 mod pty;
+mod updater;
 
 use std::sync::Arc;
 
 #[cfg(target_os = "macos")]
-use tauri::menu::{Menu, PredefinedMenuItem, Submenu};
+use tauri::menu::{Menu, MenuItem, PredefinedMenuItem, Submenu};
 use tauri::Manager;
+
+#[cfg(target_os = "macos")]
+const CHECK_UPDATE: &str = "check_update";
 
 // 既定メニューの「ウインドウを閉じる」が Cmd+W を先に奪うため、それだけ抜いたメニューを使う。
 // 編集メニューを残すのは、xterm へのコピー＆ペーストがこのメニュー経由で届くから
@@ -25,6 +29,7 @@ fn menu(app: &tauri::AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
                 true,
                 &[
                     &PredefinedMenuItem::about(app, None, None)?,
+                    &MenuItem::with_id(app, CHECK_UPDATE, "アップデートを確認…", true, None::<&str>)?,
                     &PredefinedMenuItem::separator(app)?,
                     &PredefinedMenuItem::hide(app, None)?,
                     &PredefinedMenuItem::hide_others(app, None)?,
@@ -83,11 +88,16 @@ pub fn run() {
     inherit_login_path();
     let builder = tauri::Builder::default();
     #[cfg(target_os = "macos")]
-    let builder = builder.menu(menu);
+    let builder = builder.menu(menu).on_menu_event(|app, event| {
+        if event.id() == CHECK_UPDATE {
+            updater::check_update(app.clone());
+        }
+    });
     builder
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_clipboard_manager::init())
         .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
         // 図解の iframe は sandbox でもリンクのクリックで自身を外部 URL へ移動でき、CSP では止められない。
         // 外部の URL は opener で既定のブラウザに渡すので、WebView 内の移動はアプリ自身と srcdoc だけに絞る
         .plugin(
@@ -105,6 +115,7 @@ pub fn run() {
             let zukai = Arc::new(explainer::Zukai::default());
             app.manage(hook_server::start(app.handle().clone(), zukai.clone())?);
             app.manage(explainer::ZukaiState(zukai));
+            updater::watch(app.handle().clone());
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -133,6 +144,7 @@ pub fn run() {
             files::copy_text,
             explainer::set_auto_zukai,
             explainer::zukai_last_reply,
+            updater::check_update,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

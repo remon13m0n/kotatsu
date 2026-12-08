@@ -40,6 +40,17 @@
       "icons/128x128@2x.png",
       "icons/icon.icns",
       "icons/icon.ico"
-    ]
+    ],
+    "macOS": {
+      "signingIdentity": "-"
+    }
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEVGNzZFMDdDQzdBQjg1N0YKUldSL2hhdkhmT0IyNzNOVnQyS09udDZGMzNYNDlRWko2YmZWeExaMmExZ2w1OG93T0ptVWNPblkK",
+      "endpoints": [
+        "https://github.com/remon13m0n/kotatsu/releases/latest/download/latest.json"
+      ]
+    }
   }
 }

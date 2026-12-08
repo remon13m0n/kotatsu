@@ -25,6 +25,7 @@ portable-pty = "0.9.0"
 tiny_http = "0.12.0"
 tauri-plugin-dialog = "2"
 tauri-plugin-clipboard-manager = "2"
+tauri-plugin-updater = "2"
 
 
 # Read the optimization guideline for more details: https://tauri.app/concept/size/#cargo-configuration

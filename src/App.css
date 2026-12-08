@@ -1260,3 +1260,13 @@ body,
 .cheatsheet::backdrop { background: rgb(0 0 0 / 0.5); }
 .cheatsheet td { padding: 3px 12px 3px 0; }
 .cheatsheet kbd { font-family: inherit; color: var(--chara-soft); }
+.cheatsheet button {
+  margin-top: 12px;
+  padding: 6px 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: 6px;
+  background: var(--bg);
+  color: var(--fg);
+  font: inherit;
+  cursor: pointer;
+}

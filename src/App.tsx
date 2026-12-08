@@ -10,7 +10,7 @@ import { Terminal } from "./components/Terminal";
 import { CHARACTER, GREETINGS, PLAIN_GREETINGS } from "./character";
 import { parseStatus, parseWorktrees, worktreeOf, type Worktree } from "./git";
 import { imageType } from "./files";
-import { gitDiff, gitShow, gitStatus, gitWorktrees, onExplainerUpdate, readProjectFile, readProjectImage, readImageAt, readText, onStatus, installedAgents, ptySpawnAgent, setAutoZukai, zukaiLastReply } from "./ipc";
+import { gitDiff, gitShow, gitStatus, gitWorktrees, onExplainerUpdate, readProjectFile, readProjectImage, readImageAt, readText, onStatus, installedAgents, ptySpawnAgent, setAutoZukai, zukaiLastReply, checkUpdate } from "./ipc";
 import { CHEATSHEET, shortcutOf, type Shortcut } from "./shortcuts";
 import {
   AGENTS,
@@ -732,6 +732,7 @@ function App() {
             ))}
           </tbody>
         </table>
+        <button type="button" onClick={() => checkUpdate()}>アップデートを確認</button>
       </dialog>
     </div>
   );
