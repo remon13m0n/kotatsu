@@ -188,13 +188,13 @@ mod tests {
         ]).unwrap();
         assert_untracked_diff(root);
 
-        let diff = tauri::async_runtime::block_on(git_diff(root.into(), "tracked.txt".into()));
+        let diff = tauri::async_runtime::block_on(git_diff(root.into(), "tracked.txt".into(), None));
         assert_eq!(diff.unwrap(), "");
     }
 
     fn assert_untracked_diff(root: &str) {
         std::fs::write(std::path::Path::new(root).join("new.txt"), "a\nb\n").unwrap();
-        let diff = tauri::async_runtime::block_on(git_diff(root.into(), "new.txt".into()));
+        let diff = tauri::async_runtime::block_on(git_diff(root.into(), "new.txt".into(), None));
         assert_eq!(
             diff.unwrap(),
             "diff --git a/new.txt b/new.txt\n--- /dev/null\n+++ b/new.txt\n@@ -0,0 +1,2 @@\n+a\n+b\n"
