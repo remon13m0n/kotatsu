@@ -20,7 +20,11 @@ pub fn configure(cmd: &mut CommandBuilder, hook_url: &str, persona: Option<&Path
 
 fn settings_json(url: &str) -> String {
     let hooks = json!([{ "type": "http", "url": url, "timeout": 5 }]);
+    // sandbox を有効にしたプロジェクトでは HTTP hook も sandbox の通信制限を受けて 403 になる。
+    // ポートなしの 127.0.0.1 だと sandbox 内のコマンドが手元の全サービスに届くので、hook サーバーのポートだけ許す
+    let host_port = url.trim_start_matches("http://").split('/').next().unwrap_or_default();
     json!({
+        "sandbox": { "network": { "allowedDomains": [host_port] } },
         "hooks": {
             "UserPromptSubmit": [{ "hooks": hooks }],
             "PreToolUse": [{ "hooks": hooks }],
@@ -120,5 +124,11 @@ mod tests {
         let mut body = String::from("<h1>");
         read_zukai(&event, &mut body);
         assert_eq!(body, "<h1><p>");
+    }
+
+    #[test]
+    fn sandbox_allows_only_the_hook_server_port() {
+        let settings: Value = serde_json::from_str(&settings_json("http://127.0.0.1:63994/hook/abc/claude/9")).unwrap();
+        assert_eq!(settings["sandbox"]["network"]["allowedDomains"], json!(["127.0.0.1:63994"]));
     }
 }
