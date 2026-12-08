@@ -101,13 +101,22 @@ const IMAGE_EXTENSIONS: [&str; 6] = ["png", "jpg", "jpeg", "gif", "webp", "svg"]
 
 // Markdown に書かれたパスで鍵などを読み込ませないよう、拡張子が画像のものだけ読む。
 // 呼び側で base64 にできるよう、JSON の数値配列ではなくバイト列のまま返す
-pub fn read_image_in_project(dir: &str, path: &str) -> Result<Vec<u8>, String> {
-    let real = in_project(dir, path)?;
-    let ext = real.extension().and_then(|e| e.to_str()).unwrap_or("").to_ascii_lowercase();
+fn read_image(path: &Path) -> Result<Vec<u8>, String> {
+    let ext = path.extension().and_then(|e| e.to_str()).unwrap_or("").to_ascii_lowercase();
     if !IMAGE_EXTENSIONS.contains(&ext.as_str()) {
         return Err("画像ではないので読みません".to_owned());
     }
-    read_bytes(&real, MAX_IMAGE_BYTES)
+    read_bytes(path, MAX_IMAGE_BYTES)
+}
+
+pub fn read_image_in_project(dir: &str, path: &str) -> Result<Vec<u8>, String> {
+    read_image(&in_project(dir, path)?)
+}
+
+// ターミナルのリンクはユーザーが自分で選んで開くので、read_text と同じくワークスペースの外も読む
+#[tauri::command]
+pub async fn read_image_at(dir: String, spec: String) -> Result<tauri::ipc::Response, String> {
+    read_image(&resolve(&dir, split_position(&spec).0)).map(tauri::ipc::Response::new)
 }
 
 #[tauri::command]
@@ -122,7 +131,7 @@ pub async fn read_project_file(dir: String, path: String) -> Result<String, Stri
 
 #[cfg(test)]
 mod tests {
-    use super::{lexical, read_file, read_image_in_project, read_in_project, split_position};
+    use super::{lexical, read_file, read_image, read_image_in_project, read_in_project, split_position};
     use std::path::Path;
 
     #[test]
@@ -186,6 +195,17 @@ mod tests {
 
         std::fs::remove_dir_all(&dir).unwrap();
         assert!(secret.is_err());
+        assert_eq!(image.unwrap(), vec![0x89, b'P', b'N', b'G']);
+    }
+
+    #[test]
+    fn terminal_link_reads_image_outside_any_workspace() {
+        let path = std::env::temp_dir().join(format!("kotatsu-outside-{}.png", std::process::id()));
+        std::fs::write(&path, [0x89, b'P', b'N', b'G']).unwrap();
+
+        let image = read_image(&path);
+
+        std::fs::remove_file(&path).unwrap();
         assert_eq!(image.unwrap(), vec![0x89, b'P', b'N', b'G']);
     }
 }

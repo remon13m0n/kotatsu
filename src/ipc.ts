@@ -60,15 +60,16 @@ export const existingPaths = (dir: string, specs: string[]) => invoke<boolean[]>
 export const readText = (dir: string, spec: string) => invoke<string>("read_text", { dir, spec });
 export const readProjectFile = (dir: string, path: string) => invoke<string>("read_project_file", { dir, path });
 // 画面の CSP は画像を data: でしか通さないので、読んだバイト列を data: URL にする
+const toDataUrl = (path: string) => (buf: ArrayBuffer) =>
+  new Promise<string>((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result));
+    reader.onerror = () => reject(reader.error);
+    reader.readAsDataURL(new Blob([buf], { type: imageType(path) }));
+  });
 export const readProjectImage = (dir: string, path: string) =>
-  invoke<ArrayBuffer>("read_project_image", { dir, path }).then(
-    (buf) =>
-      new Promise<string>((resolve, reject) => {
-        const reader = new FileReader();
-        reader.onload = () => resolve(String(reader.result));
-        reader.onerror = () => reject(reader.error);
-        reader.readAsDataURL(new Blob([buf], { type: imageType(path) }));
-      }),
-  );
+  invoke<ArrayBuffer>("read_project_image", { dir, path }).then(toDataUrl(path));
+export const readImageAt = (dir: string, spec: string) =>
+  invoke<ArrayBuffer>("read_image_at", { dir, spec }).then(toDataUrl(spec));
 export const gitDiff = (dir: string, path: string) => invoke<string>("git_diff", { dir, path });
 export const copyText = (text: string) => invoke<void>("copy_text", { text });

@@ -10,7 +10,7 @@ import { Terminal } from "./components/Terminal";
 import { CHARACTER, GREETINGS, PLAIN_GREETINGS } from "./character";
 import { parseStatus, parseWorktrees, worktreeOf, type Worktree } from "./git";
 import { imageType } from "./files";
-import { gitDiff, gitShow, gitStatus, gitWorktrees, onExplainerUpdate, readProjectFile, readProjectImage, readText, onStatus, installedAgents, ptySpawnAgent, setAutoZukai, zukaiLastReply } from "./ipc";
+import { gitDiff, gitShow, gitStatus, gitWorktrees, onExplainerUpdate, readProjectFile, readProjectImage, readImageAt, readText, onStatus, installedAgents, ptySpawnAgent, setAutoZukai, zukaiLastReply } from "./ipc";
 import { CHEATSHEET, shortcutOf, type Shortcut } from "./shortcuts";
 import {
   AGENTS,
@@ -230,7 +230,7 @@ function App() {
   const openFile = (dir: string, spec: string) => {
     // claude やシェルのリンクは本体のフォルダ基準なので、worktree を見ていたら本体に戻さないと開いても表示されない
     setViewDirs(({ [dir]: _, ...rest }) => rest);
-    if (imageType(spec)) showFile(spec, false, () => readProjectImage(dir, spec), dir, false);
+    if (imageType(spec)) showFile(spec, false, () => readImageAt(dir, spec), dir, false);
     else showFile(spec, false, () => readText(dir, spec), dir);
   };
 

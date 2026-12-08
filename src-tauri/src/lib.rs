@@ -129,6 +129,7 @@ pub fn run() {
             files::read_text,
             files::read_project_file,
             files::read_project_image,
+            files::read_image_at,
             files::copy_text,
             explainer::set_auto_zukai,
             explainer::zukai_last_reply,
