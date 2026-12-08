@@ -72,7 +72,8 @@ const ZUKAI_MODEL: &str = "haiku";
 // ツールは、返答に紛れた指示で一時フォルダのファイルを読まれないよう、プロンプトで頼むだけでなく渡さない
 pub fn zukai_command(system_prompt: &str) -> Command {
     let mut cmd = Command::new("claude");
-    cmd.args(["-p", "--model", ZUKAI_MODEL, "--effort", "low", "--no-session-persistence", "--tools", ""])
+    cmd.env("CLAUDE_CODE_SAFE_MODE", "1")
+        .args(["-p", "--model", ZUKAI_MODEL, "--effort", "low", "--no-session-persistence", "--tools", ""])
         .args(["--setting-sources", "project", "--strict-mcp-config", "--system-prompt", system_prompt])
         .args(["--output-format", "stream-json", "--verbose", "--include-partial-messages"]);
     cmd

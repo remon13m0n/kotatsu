@@ -5,7 +5,7 @@ import "@xterm/xterm/css/xterm.css";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { existingPaths, ptyKill, ptyResize, ptyWrite, type PtySpawner } from "../ipc";
 import { findLinks } from "../links";
-import { shortcutOf } from "../shortcuts";
+import { isPrimaryModifier, PLATFORM, shortcutOf } from "../shortcuts";
 import type { PtyId } from "../types";
 
 // App.css の @font-face で同梱しているフォント
@@ -25,7 +25,7 @@ function cellText(line: IBufferLine): { text: string; cols: number[] } {
   return { text, cols };
 }
 
-// 普通のクリックで開くと、ダブルクリックでの単語選択やコピーのたびに開いてしまうので Cmd+クリックにする
+// 普通のクリックで開くと単語選択やコピーのたびに開いてしまうので、OS の主修飾キー+クリックにする
 // ponytail: 相対パスはプロジェクトのフォルダから解決する。シェルで cd した先のパスは開けないので、困ったら OSC 7 で cwd を受け取る
 function openLink(dir: string, target: string, url: boolean, openFile: OpenFile) {
   if (!url) return openFile(dir, target);
@@ -78,7 +78,7 @@ export function Terminal({ dir, spawn, onSpawn, onTitle, onFocus, onTouch, activ
       linkHandler: {
         allowNonHttpProtocols: true,
         activate: (e, uri) => {
-          if (e.metaKey) open(uri, true);
+          if (isPrimaryModifier(e, PLATFORM)) open(uri, true);
         },
       },
     });
@@ -97,7 +97,7 @@ export function Terminal({ dir, spawn, onSpawn, onTitle, onFocus, onTouch, activ
         if (e.type === "keydown") term.input(e.key === "ArrowLeft" ? "\x1bb" : "\x1bf");
         return false;
       }
-      return !shortcutOf(e);
+      return !shortcutOf(e, PLATFORM);
     });
     term.open(el);
     fit.fit();
@@ -147,7 +147,7 @@ export function Terminal({ dir, spawn, onSpawn, onTitle, onFocus, onTouch, activ
                   range: { start: { x: cols[f.start] + 1, y }, end: { x: cols[f.end - 1] + 1, y } },
                   text: f.text,
                   activate: (e: MouseEvent) => {
-                    if (e.metaKey) open(f.text, f.url);
+                    if (isPrimaryModifier(e, PLATFORM)) open(f.text, f.url);
                   },
                 })),
             ),
@@ -163,7 +163,7 @@ export function Terminal({ dir, spawn, onSpawn, onTitle, onFocus, onTouch, activ
       if (shouldCopy() && term.hasSelection()) navigator.clipboard.writeText(term.getSelection());
     };
     el.addEventListener("mouseup", handleMouseUp);
-    // focusin は Cmd+数字で切り替えただけでも来る。term.onScroll は出力で画面が送られたときも来る。
+    // focusin は主修飾キー+数字で切り替えただけでも来る。term.onScroll は出力で画面が送られたときも来る。
     // onData は xterm が問い合わせに自動で返す応答でも来る。どれも人が触った合図にならないので、DOM の操作だけを拾う。
     // xterm がキーやホイールのイベントを止めるため、キャプチャで先に受け取る
     const handleTouch = () => {

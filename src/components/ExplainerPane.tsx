@@ -129,7 +129,7 @@ export function ExplainerPane({ html, file, tab, color, onTab, onCloseFile, onCl
 }
 
 function isMarkdown(file: FileView): boolean {
-  // Cmd+クリックで開いたときは "a.md:12" のように行番号が付いてくる
+  // 主修飾キー+クリックで開いたときは "a.md:12" のように行番号が付いてくる
   return !file.diff && /\.(md|markdown)(:\d+)*$/i.test(file.title);
 }
 
@@ -137,13 +137,13 @@ function FileBody({ file, preview }: { file: FileView; preview: boolean }) {
   if (file.error !== undefined) return <pre className="git-error">{file.error}</pre>;
   if (file.text === undefined) return <p className="explainer-empty">読み込み中…</p>;
   if (file.text === "" && !file.diff) return <p className="explainer-empty">空のファイルです。</p>;
-  if (preview) return <MarkdownPreview text={file.text} path={file.title} dir={file.dir} />;
+  if (preview) return <MarkdownPreview text={file.text} path={file.title} dir={file.imageRoot ?? file.dir} />;
   if (file.diff) return <DiffView text={file.text} />;
   if (imageType(file.title)) return <img className="image-view" src={file.text} alt={file.title} />;
   return <CodeView text={file.text} path={file.title} />;
 }
 
-function MarkdownPreview({ text, path, dir }: { text: string; path: string; dir?: string }) {
+function MarkdownPreview({ text, path, dir }: { text: string; path: string; dir?: string | Promise<string> }) {
   const [html, setHtml] = useState<string>();
   const [height, setHeight] = useState<number>();
   const observer = useRef<ResizeObserver>(null);
@@ -170,7 +170,7 @@ function MarkdownPreview({ text, path, dir }: { text: string; path: string; dir?
     let current = true;
     const rendered = renderMarkdown(text);
     if (dir === undefined) setHtml(rendered);
-    else void inlineImages(rendered, path, (p) => readProjectImage(dir, p)).then((h) => current && setHtml(h));
+    else void inlineImages(rendered, path, async (p) => readProjectImage(await dir, p)).then((h) => current && setHtml(h));
     return () => {
       current = false;
     };

@@ -10,8 +10,8 @@ import { Terminal } from "./components/Terminal";
 import { CHARACTER, GREETINGS, PLAIN_GREETINGS } from "./character";
 import { parseStatus, parseWorktrees, worktreeOf, type Worktree } from "./git";
 import { imageType } from "./files";
-import { gitDiff, gitShow, gitStatus, gitWorktrees, onExplainerUpdate, readProjectFile, readProjectImage, readImageAt, readText, onStatus, installedAgents, ptySpawnAgent, setAutoZukai, zukaiLastReply, checkUpdate, saveWorkspace } from "./ipc";
-import { CHEATSHEET, shortcutOf, type Shortcut } from "./shortcuts";
+import { gitDiff, gitShow, gitStatus, gitToplevel, gitWorktrees, onExplainerUpdate, readProjectFile, readProjectImage, readImageAt, readText, onStatus, installedAgents, ptySpawnAgent, setAutoZukai, zukaiLastReply, checkUpdate, saveWorkspace } from "./ipc";
+import { PLATFORM, shortcutCheatsheet, shortcutLabelsFor, shortcutOf, type Shortcut } from "./shortcuts";
 import { restoreSessions, type Workspace } from "./workspace";
 import {
   AGENTS,
@@ -32,6 +32,8 @@ const GROUP_COLORS = 4;
 const STYLE_KEY = "portraitStyle";
 const PERSONA_KEY = "persona";
 const AGENT_KEY = "agent";
+const SHORTCUT_LABELS = shortcutLabelsFor(PLATFORM);
+const CHEATSHEET = shortcutCheatsheet(PLATFORM);
 
 const BUSY: ReadonlySet<CharacterStatus["kind"]> = new Set(["thinking", "talking", "working", "waiting"]);
 
@@ -236,8 +238,9 @@ function App({ saved }: { saved: Workspace }) {
     dir: string,
     live = true,
     toggle?: () => void,
+    imageRoot?: string | Promise<string>,
   ) {
-    const view: FileView = { title, diff, dir, reload: live ? load : undefined, toggle };
+    const view: FileView = { title, diff, dir, reload: live ? load : undefined, toggle, imageRoot };
     setFileView(dir, () => view);
     setPaneTab("file");
     setExplainerOpen(true);
@@ -248,13 +251,17 @@ function App({ saved }: { saved: Workspace }) {
       (e: unknown) => settle({ error: String(e) }),
     );
   }
-  // shortcut: git status のパスはリポジトリのルート基準なので、リポジトリの下のフォルダをプロジェクトとして開くと中身を読み違える。そう使う人が出たらルート基準で読むコマンドを足す
-  const openDiff = (dir: string, path: string) =>
-    showFile(path, true, () => gitDiff(dir, path), dir, true, () => openProjectFile(dir, path));
-  const openProjectFile = (dir: string, path: string) =>
-    imageType(path)
-      ? showFile(path, false, () => readProjectImage(dir, path), dir, false)
-      : showFile(path, false, () => readProjectFile(dir, path), dir, true, () => openDiff(dir, path));
+  const openDiff = (dir: string, path: string, repoRelative = true) =>
+    showFile(path, true, () => gitDiff(dir, path, repoRelative), dir, true, () => openProjectFile(dir, path, repoRelative));
+  const openProjectFile = (dir: string, path: string, repoRelative = false) => {
+    const root = repoRelative ? gitToplevel(dir) : dir;
+    if (imageType(path)) {
+      showFile(path, false, async () => readProjectImage(await root, path), dir, false);
+    } else {
+      showFile(path, false, async () => readProjectFile(await root, path), dir, true,
+        () => openDiff(dir, path, repoRelative), root);
+    }
+  };
   const openFile = (dir: string, spec: string) => {
     // claude やシェルのリンクは本体のフォルダ基準なので、worktree を見ていたら本体に戻さないと開いても表示されない
     setViewDirs(({ [dir]: _, ...rest }) => rest);
@@ -296,7 +303,7 @@ function App({ saved }: { saved: Workspace }) {
   }, [reload, reloadDir, gitTick]);
 
   const handleKey = useEffectEvent((e: KeyboardEvent) => {
-    const shortcut = shortcutOf(e);
+    const shortcut = shortcutOf(e, PLATFORM);
     if (!shortcut) return;
     e.preventDefault();
     run(shortcut);
@@ -346,7 +353,7 @@ function App({ saved }: { saved: Workspace }) {
         if (!currentDir) return;
         return panelFocused ? addShell(currentDir) : addSession(currentDir);
       case "closeTerminal": {
-        // Cmd+Ctrl+W（プロジェクトのタブ）で Ctrl を押し損ねても消えないよう、キーで閉じるときは作業中でなくても確かめる
+        // サイドバー切り替えの修飾キーを押し損ねても消えないよう、キーで閉じるときは作業中でなくても確かめる
         const target = closeTarget();
         if (!target) return;
         return void confirm(target.message, { title: "閉じる", kind: "warning" }).then((ok) => ok && target.close());
@@ -710,11 +717,11 @@ function App({ saved }: { saved: Workspace }) {
           )}
           <div className="agent-area">
             {projects.length === 0 && (
-              <p className="empty">「+ ワークスペースを開く」（Cmd+O）でフォルダを選ぶと、{persona ? CHARACTER : agent} が手伝います。</p>
+              <p className="empty">「+ ワークスペースを開く」（{SHORTCUT_LABELS.openProject}）でフォルダを選ぶと、{persona ? CHARACTER : agent} が手伝います。</p>
             )}
             {currentProject && selected === undefined && (
               <p className="empty">
-                {currentProject.name} のセッションはすべて閉じています。「+ {agent} を追加」（Cmd+N）で開けます。
+                {currentProject.name} のセッションはすべて閉じています。「+ {agent} を追加」（{SHORTCUT_LABELS.newTerminal}）で開けます。
               </p>
             )}
             {sessions.map((s) => (

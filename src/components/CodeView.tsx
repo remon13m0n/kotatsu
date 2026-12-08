@@ -1,6 +1,7 @@
 import { useMemo, type ReactNode } from "react";
 import { common, createLowlight } from "lowlight";
 import type { RootContent } from "hast";
+import { isPrimaryModifier, PLATFORM } from "../shortcuts";
 
 const lowlight = createLowlight(common);
 // 色付けは同期で走るので、大きなファイルで画面が止まらないよう上限を設ける
@@ -41,12 +42,12 @@ export function CodeView({ text, path }: { text: string; path: string }) {
       <pre className="code-gutter" aria-hidden="true">
         {Array.from({ length: count }, (_, i) => i + 1).join("\n")}
       </pre>
-      {/* WebView の Cmd+A はページ全体を選ぶので、クリックでここにフォーカスを置き、選ぶ範囲を本文に絞る */}
+      {/* WebView の主修飾キー+A はページ全体を選ぶので、選択範囲を本文に絞る */}
       <pre
         className="code-body"
         tabIndex={-1}
         onKeyDown={(e) => {
-          if (e.key !== "a" || !e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return;
+          if (e.key !== "a" || !isPrimaryModifier(e, PLATFORM) || e.altKey || e.shiftKey) return;
           e.preventDefault();
           getSelection()?.selectAllChildren(e.currentTarget);
         }}
