@@ -1,14 +1,14 @@
 use std::collections::HashMap;
 use std::io::{Read, Write};
-use std::path::Path;
 use std::sync::Mutex;
 use std::sync::mpsc::{self, Sender};
 use std::sync::atomic::{AtomicU32, Ordering};
 
 use portable_pty::{ChildKiller, CommandBuilder, MasterPty, PtySize, native_pty_system};
 use tauri::ipc::{Channel, InvokeResponseBody};
-use tauri::{AppHandle, State};
+use tauri::{AppHandle, Manager, State};
 
+use crate::characters;
 use crate::explainer::ZukaiState;
 use crate::agent::{self, Agent};
 use crate::hook_server::{self, CharacterStatus, HookServer};
@@ -183,14 +183,7 @@ pub fn pty_spawn_agent(
     // コマンド名を -c の文字列に埋め込むと、シェルの記号として解釈されうるので $0 で渡す
     cmd.args(["-ilc", "exec \"$0\" \"$@\"", agent.name()]);
     let persona = match character {
-        Some(character) => {
-            // ファイルパスの一部になるため、ディレクトリをまたぐ値は受け付けない
-            if !character.chars().all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-') {
-                return Err(format!("invalid character name: {character}"));
-            }
-            // ponytail: キャラ定義は dev 用にリポジトリの characters/ を直接読む。配布するときはリソース同梱に置き換える
-            Some(Path::new(env!("CARGO_MANIFEST_DIR")).join(format!("../characters/{character}.md")))
-        }
+        Some(name) => Some(characters::persona(&app.path().app_data_dir().map_err(|e| e.to_string())?, &name)?),
         None => None,
     };
     agent.configure(&mut cmd, &hook.url(agent, id), persona.as_deref(), resume.as_deref())?;

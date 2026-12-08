@@ -1,4 +1,3 @@
-use std::path::Path;
 use std::process::Command;
 
 use portable_pty::CommandBuilder;
@@ -13,7 +12,7 @@ const EVENTS: [&str; 6] = ["UserPromptSubmit", "PreToolUse", "PostToolUse", "Per
 // 文字列は固定にし、セッションごとに変わる URL は環境変数で渡す
 const HOOK_COMMAND: &str = r#"curl -s -m 5 --data-binary @- "$KOTATSU_HOOK_URL" >/dev/null"#;
 
-pub fn configure(cmd: &mut CommandBuilder, hook_url: &str, persona: Option<&Path>, resume: Option<&str>) -> Result<(), String> {
+pub fn configure(cmd: &mut CommandBuilder, hook_url: &str, persona: Option<&str>, resume: Option<&str>) -> Result<(), String> {
     cmd.env("KOTATSU_HOOK_URL", hook_url);
     // resume はサブコマンドなので、-c の設定より前に置く。ID は位置引数なので最後に足す
     if resume.is_some() {
@@ -27,11 +26,10 @@ pub fn configure(cmd: &mut CommandBuilder, hook_url: &str, persona: Option<&Path
         cmd.arg("-c");
         cmd.arg(hook_override(event));
     }
-    if let Some(file) = persona {
-        let text = std::fs::read_to_string(file).map_err(|e| format!("{}: {e}", file.display()))?;
+    if let Some(text) = persona {
         cmd.arg("-c");
         // model_instructions_file は codex 本来の指示を丸ごと置き換えるので、こちらを使う。ユーザーが config.toml に書いた developer_instructions はこの値で上書きされる
-        cmd.arg(format!("developer_instructions={}", toml_string(&text)));
+        cmd.arg(format!("developer_instructions={}", toml_string(text)));
     }
     if let Some(id) = resume {
         cmd.arg(id);

@@ -1,4 +1,5 @@
 mod agent;
+mod characters;
 mod explainer;
 mod files;
 mod git;

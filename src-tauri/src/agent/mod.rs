@@ -1,7 +1,6 @@
 mod claude;
 mod codex;
 
-use std::path::Path;
 use std::process::Command;
 
 use portable_pty::CommandBuilder;
@@ -36,7 +35,7 @@ impl Agent {
         self,
         cmd: &mut CommandBuilder,
         hook_url: &str,
-        persona: Option<&Path>,
+        persona: Option<&str>,
         resume: Option<&str>,
     ) -> Result<(), String> {
         match self {
