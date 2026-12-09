@@ -47,7 +47,7 @@
   },
   "plugins": {
     "updater": {
-      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEVGNzZFMDdDQzdBQjg1N0YKUldSL2hhdkhmT0IyNzNOVnQyS09udDZGMzNYNDlRWko2YmZWeExaMmExZ2w1OG93T0ptVWNPblkK",
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDJCQjk0OEJENDY2RUUyREEKUldUYTRtNUd2VWk1SzlxQ1dicHdGbWY1SmI4TDJ4Rm9sU0NTNU9Xb3pzVTFmN0svd1NpVGsyQXEK",
       "endpoints": [
         "https://github.com/remon13m0n/kotatsu/releases/latest/download/latest.json"
       ]
