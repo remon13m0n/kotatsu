@@ -168,6 +168,7 @@ fn run_zukai(message: String, current: impl Fn() -> bool, on_progress: impl Fn(S
     }
     let mut child = agent
         .zukai_command(&system)
+        .ok_or("図解に使える CLI（claude か codex）が見つかりません")?
         .current_dir(dir.path())
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())

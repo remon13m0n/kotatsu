@@ -196,6 +196,7 @@ characters/            ペルソナと立ち絵
 - macOS
 - Claude Code（ログインシェルで `claude` が使えること）
 - codex を使うときだけ Codex CLI（`codex`）。PATH に見つかると、サイドバーの「+ 追加」の ▾ から選べる
+- OpenCode を使うときは [OpenCode CLI](https://opencode.ai/docs/)（`opencode`）。ログインシェルの PATH に入れて Kotatsu を起動し、プロジェクトの「+ 追加」の ▾ から `opencode` を選ぶ。OpenCode だけが見つかった場合は「+ opencode を追加」で起動できる
 
 ```bash
 pnpm install
@@ -208,6 +209,7 @@ pnpm build-app:linux               # Linux: .deb と AppImage を src-tauri/targ
 
 ## 既知の制限
 
+- OpenCode は端末から操作する。会話の再開は OpenCode の履歴を使う。Kotatsu のキャラクター設定、応答状態表示、自動図解には非対応。
 - キャラクター定義は、ビルドしたマシン上のリポジトリの `characters/` を直接読む。ほかのマシンに配ると読めない。
 - CLI の起動に sh 系の書き方（`"$@"`）を使っているため、ログインシェルが fish だと CLI を起動できない。
 - 自分用ターミナルで `cd` した先の相対パスは、macOS の Cmd+クリックや Linux の Ctrl+クリックで開けない。相対パスはワークスペースのフォルダから探すため。

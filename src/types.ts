@@ -32,7 +32,7 @@ export type Project = { dir: string; name: string; color: number };
 // PtyId は spawn が終わるまで決まらないため、描画用の key は別に持つ
 export type Session = { key: number; dir: string; n: number };
 
-export const AGENTS = ["claude", "codex"] as const;
+export const AGENTS = ["claude", "codex", "opencode"] as const;
 export type Agent = (typeof AGENTS)[number];
 
 // resume は前回の起動で使っていた CLI のセッション ID で、開くときに続きから始めるのに使う

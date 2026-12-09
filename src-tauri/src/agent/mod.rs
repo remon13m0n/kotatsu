@@ -14,16 +14,18 @@ use crate::hook_server::CharacterStatus;
 pub enum Agent {
     Claude,
     Codex,
+    Opencode,
 }
 
 impl Agent {
-    const ALL: [Agent; 2] = [Agent::Claude, Agent::Codex];
+    const ALL: [Agent; 3] = [Agent::Claude, Agent::Codex, Agent::Opencode];
 
     // コマンド名と hook の URL の両方に使う
     pub fn name(self) -> &'static str {
         match self {
             Agent::Claude => "claude",
             Agent::Codex => "codex",
+            Agent::Opencode => "opencode",
         }
     }
 
@@ -41,6 +43,7 @@ impl Agent {
         match self {
             Agent::Claude => claude::configure(cmd, hook_url, persona, resume),
             Agent::Codex => codex::configure(cmd, hook_url, persona, resume),
+            Agent::Opencode => Ok(()),
         }
     }
 
@@ -48,14 +51,16 @@ impl Agent {
         match self {
             Agent::Claude => claude::to_status(hook),
             Agent::Codex => codex::to_status(hook),
+            Agent::Opencode => None,
         }
     }
 
     // 図解を描かせるコマンド。図解に要らないツールを渡さないなどの制限もここで決める
-    pub fn zukai_command(self, system_prompt: &str) -> Command {
+    pub fn zukai_command(self, system_prompt: &str) -> Option<Command> {
         match self {
-            Agent::Claude => claude::zukai_command(system_prompt),
-            Agent::Codex => codex::zukai_command(system_prompt),
+            Agent::Claude => Some(claude::zukai_command(system_prompt)),
+            Agent::Codex => Some(codex::zukai_command(system_prompt)),
+            Agent::Opencode => None,
         }
     }
 
@@ -64,12 +69,13 @@ impl Agent {
         match self {
             Agent::Claude => claude::read_zukai(event, body),
             Agent::Codex => codex::read_zukai(event, body),
+            Agent::Opencode => {}
         }
     }
 
     // セッションの CLI に関係なく 1 つに決めて、図解の出来を揃える。Haiku のほうが速いので claude を優先する
     pub fn for_zukai() -> Option<Agent> {
-        installed_agents().first().copied()
+        installed_agents().into_iter().find(|agent| matches!(agent, Agent::Claude | Agent::Codex))
     }
 }
 
