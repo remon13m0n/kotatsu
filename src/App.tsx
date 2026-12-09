@@ -657,8 +657,7 @@ function App({ saved }: { saved: Workspace }) {
           onCloseSession={closeSession}
           agent={agent}
           agents={installed}
-          persona={persona}
-          onTogglePersona={togglePersona}
+          portraitStyle={portraitStyle}
           tab={sidebarTab}
           onTab={setSidebarTab}
           changes={changes?.length}
@@ -700,6 +699,8 @@ function App({ saved }: { saved: Workspace }) {
           <Portrait
             status={selectedStatus ?? IDLE}
             persona={portraitPersona}
+            nextPersona={persona}
+            onTogglePersona={togglePersona}
             agent={selectedSession?.agent ?? agent}
             line={(selectedId !== undefined && lastLines[selectedId]) || greeting}
             style={portraitStyle}

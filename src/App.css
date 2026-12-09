@@ -698,11 +698,6 @@ body,
   line-height: 1.6;
 }
 
-.sidebar-top {
-  display: flex;
-  align-items: center;
-}
-
 .persona-toggle {
   margin-left: auto;
   padding: 2px 8px;
@@ -841,6 +836,11 @@ body,
 
 .session[data-kind="dead"] .session-face {
   color: var(--error);
+}
+
+.session-face .portrait-image {
+  width: 100%;
+  height: 100%;
 }
 
 .session-body {
@@ -1050,7 +1050,6 @@ body,
 }
 
 .portrait-style {
-  margin-left: auto;
   border: 0;
   background: transparent;
   color: var(--fg-muted);
@@ -1092,10 +1091,8 @@ body,
 }
 
 .portrait[data-kind="talking"] .portrait-face { animation: bob 0.5s ease-in-out infinite; }
-.portrait[data-kind="working"] .portrait-image { animation: bob 1.6s ease-in-out infinite; }
-
 @media (prefers-reduced-motion: reduce) {
-  .portrait-face, .portrait-image { animation: none !important; }
+  .portrait-face { animation: none !important; }
 }
 
 .main {

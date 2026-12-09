@@ -36,7 +36,7 @@ function useFace(kind: Kind): string {
 }
 
 // 一覧の行ごとに useFace を呼ぶにはフックの置き場所になるコンポーネントが要る
-export function Face({ kind }: { kind: Kind }) {
+function Face({ kind }: { kind: Kind }) {
   return <>{useFace(kind)}</>;
 }
 
@@ -56,8 +56,76 @@ const IMAGES = import.meta.glob<string>("../../characters/*.{png,svg}", {
   import: "default",
 });
 
+function portraitImage(base: string): string | undefined {
+  return IMAGES[`${base}.png`] ?? IMAGES[`${base}.svg`];
+}
+
+function portraitFrames(kind: Kind): string[] {
+  const base = `../../characters/${CHARACTER}_${kind}`;
+  const first = portraitImage(base);
+  if (!first) return [];
+
+  const frames = [first];
+  if (kind === "thinking" || kind === "working") {
+    for (let number = 2; ; number++) {
+      const frame = portraitImage(`${base}_${number}`);
+      if (!frame) break;
+      frames.push(frame);
+    }
+  }
+  return frames;
+}
+
+const PORTRAIT_FRAMES = {
+  idle: portraitFrames("idle"),
+  thinking: portraitFrames("thinking"),
+  talking: portraitFrames("talking"),
+  working: portraitFrames("working"),
+  waiting: portraitFrames("waiting"),
+  done: portraitFrames("done"),
+  dead: portraitFrames("dead"),
+};
+
+function PortraitImage({ frames }: { frames: readonly string[] }) {
+  const [frame, setFrame] = useState(0);
+
+  useEffect(() => {
+    if (frames.length < 2) return;
+
+    const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
+    let timer: number | undefined;
+    function updatePlayback() {
+      window.clearInterval(timer);
+      if (motion.matches) {
+        setFrame(0);
+        return;
+      }
+      timer = window.setInterval(() => {
+        setFrame((current) => (current + 1) % frames.length);
+      }, FRAME_MS);
+    }
+
+    updatePlayback();
+    motion.addEventListener("change", updatePlayback);
+    return () => {
+      window.clearInterval(timer);
+      motion.removeEventListener("change", updatePlayback);
+    };
+  }, [frames]);
+
+  return <img className="portrait-image" src={frames[frame]} alt="" />;
+}
+
 // 職場などで立ち絵を出したくないときのために、顔文字だけの表示も選べる
 export type PortraitStyle = "illust" | "kaomoji";
+
+export function SessionPortrait({ kind, style }: { kind: Kind; style: PortraitStyle }) {
+  const frames = PORTRAIT_FRAMES[kind];
+  if (style === "illust" && frames.length > 0) {
+    return <PortraitImage key={kind} frames={frames} />;
+  }
+  return <Face kind={kind} />;
+}
 
 // 返答の全文はターミナルで読めるので、吹き出しには最初の段落だけを Markdown の記号を外して出す
 function bubbleText(line: string): string {
@@ -68,23 +136,25 @@ function bubbleText(line: string): string {
 type Props = {
   status: CharacterStatus;
   persona: boolean;
+  nextPersona: boolean;
+  onTogglePersona: () => void;
   agent: Agent;
   line?: string;
   style: PortraitStyle;
   onToggleStyle: () => void;
 };
 
-export function Portrait({ status, persona, agent, line, style, onToggleStyle }: Props) {
+export function Portrait({ status, persona, nextPersona, onTogglePersona, agent, line, style, onToggleStyle }: Props) {
   const name = persona ? CHARACTER : agent;
-  const base = `../../characters/${CHARACTER}_${status.kind}`;
   const file = `${CHARACTER}_${status.kind}.png`;
   const face = useFace(status.kind);
-  const src = style === "illust" ? (IMAGES[`${base}.png`] ?? IMAGES[`${base}.svg`]) : undefined;
+  const frames = PORTRAIT_FRAMES[status.kind];
+  const showImage = style === "illust" && frames.length > 0;
 
   return (
     <figure className="portrait" data-kind={status.kind} aria-label={`${name} の立ち絵`}>
-      {src ? (
-        <img className="portrait-image" src={src} alt="" />
+      {showImage ? (
+        <PortraitImage key={status.kind} frames={frames} />
       ) : (
         <div className="portrait-image portrait-placeholder" data-style={style}>
           <span className="portrait-face">{face}</span>
@@ -101,6 +171,15 @@ export function Portrait({ status, persona, agent, line, style, onToggleStyle }:
           {name}
         </span>
         <span>{LABELS[status.kind]}</span>
+        <button
+          type="button"
+          className="persona-toggle"
+          aria-pressed={nextPersona}
+          title="これから開くセッションにキャラクターを付けるか"
+          onClick={onTogglePersona}
+        >
+          キャラ {nextPersona ? "オン" : "オフ"}
+        </button>
         <button type="button" className="portrait-style" onClick={onToggleStyle}>
           {style === "illust" ? "顔文字にする" : "立ち絵にする"}
         </button>

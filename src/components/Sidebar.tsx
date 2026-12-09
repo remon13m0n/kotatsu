@@ -2,7 +2,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { CheckMenuItem, Menu } from "@tauri-apps/api/menu";
 import type { Agent, CharacterStatus, Project } from "../types";
 import { PLATFORM, shortcutLabelsFor } from "../shortcuts";
-import { Face } from "./Portrait";
+import { SessionPortrait, type PortraitStyle } from "./Portrait";
 
 export type SessionView = {
   key: number;
@@ -25,8 +25,7 @@ type Props = {
   onCloseSession: (key: number) => void;
   agent: Agent;
   agents: readonly Agent[];
-  persona: boolean;
-  onTogglePersona: () => void;
+  portraitStyle: PortraitStyle;
   tab: SidebarTab;
   onTab: (tab: SidebarTab) => void;
   changes?: number;
@@ -74,8 +73,7 @@ export function Sidebar({
   onCloseSession,
   agent,
   agents,
-  persona,
-  onTogglePersona,
+  portraitStyle,
   tab,
   onTab,
   changes,
@@ -167,18 +165,7 @@ export function Sidebar({
         files
       ) : (
         <>
-          <div className="sidebar-top">
-            <h2 className="sidebar-heading">WORKSPACES</h2>
-            <button
-              type="button"
-              className="persona-toggle"
-              aria-pressed={persona}
-              title="これから開くセッションにキャラクターを付けるか"
-              onClick={onTogglePersona}
-            >
-              キャラ {persona ? "オン" : "オフ"}
-            </button>
-          </div>
+          <h2 className="sidebar-heading">WORKSPACES</h2>
           <ul className="groups">
             {groups.map((g) => {
               const open = !collapsed.has(g.dir);
@@ -224,7 +211,7 @@ export function Sidebar({
                           }}
                         >
                           <span className="session-face" aria-hidden="true">
-                            <Face kind={s.status.kind} />
+                            <SessionPortrait kind={s.status.kind} style={portraitStyle} />
                           </span>
                           <span className="session-body">
                             <span className="session-head">
