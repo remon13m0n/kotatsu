@@ -1,4 +1,5 @@
 import { useEffect, useState, type ReactNode } from "react";
+import { LogicalPosition } from "@tauri-apps/api/dpi";
 import { CheckMenuItem, Menu } from "@tauri-apps/api/menu";
 import type { Agent, CharacterStatus, Project } from "../types";
 import { PLATFORM, shortcutLabelsFor } from "../shortcuts";
@@ -205,8 +206,9 @@ export function Sidebar({
                           // WebView の既定のメニューは調べる・翻訳などしか出ず、閉じる操作を足せないのでネイティブのメニューに差し替える
                           onContextMenu={(e) => {
                             e.preventDefault();
+                            const position = new LogicalPosition(e.clientX, e.clientY);
                             Menu.new({ items: [{ text: `${s.agent} を閉じる`, action: () => onCloseSession(s.key) }] })
-                              .then((m) => m.popup())
+                              .then((m) => m.popup(position))
                               .catch((err: unknown) => console.error("メニューを開けませんでした", err));
                           }}
                         >

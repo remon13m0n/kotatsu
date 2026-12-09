@@ -1159,9 +1159,39 @@ body,
   cursor: pointer;
 }
 
-.panel-tab[aria-current="true"] {
+.panel-tab-group {
+  display: flex;
+  align-items: stretch;
+  border-bottom: 2px solid transparent;
+}
+
+.panel-tab-group[data-current="true"] {
   border-bottom-color: var(--group);
+}
+
+.panel-tab-group .panel-tab {
+  border-bottom: 0;
+}
+
+.panel-tab[aria-current="true"] {
   color: var(--fg);
+}
+
+.panel-tab-close {
+  width: 28px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--fg-muted);
+  font: inherit;
+  font-size: 16px;
+  cursor: pointer;
+}
+
+.panel-tab-close:hover,
+.panel-tab-close:focus-visible {
+  color: var(--fg);
+  background: var(--bg-raised);
 }
 
 .panel-icon {

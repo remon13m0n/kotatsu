@@ -19,6 +19,7 @@ type Props = {
   open: boolean;
   focused: boolean;
   onSelect: (key: number) => void;
+  onClose: (key: number) => void;
   onAdd: (dir: string) => void;
   onToggle: () => void;
   onTitle: (key: number, title: string) => void;
@@ -34,6 +35,7 @@ export function ShellPanel({
   open,
   focused,
   onSelect,
+  onClose,
   onAdd,
   onToggle,
   onTitle,
@@ -83,15 +85,25 @@ export function ShellPanel({
         {open ? (
           <>
             {mine.map((s) => (
-              <button
-                key={s.key}
-                type="button"
-                className="panel-tab"
-                aria-current={s.key === current}
-                onClick={() => onSelect(s.key)}
-              >
-                {titles[s.key] || `zsh ${s.n}`}
-              </button>
+              <div className="panel-tab-group" data-current={s.key === current} key={s.key}>
+                <button
+                  type="button"
+                  className="panel-tab"
+                  aria-current={s.key === current}
+                  onClick={() => onSelect(s.key)}
+                >
+                  {titles[s.key] || `zsh ${s.n}`}
+                </button>
+                <button
+                  type="button"
+                  className="panel-tab-close"
+                  aria-label={`${titles[s.key] || `zsh ${s.n}`} を閉じる`}
+                  title="ターミナルを閉じる"
+                  onClick={() => onClose(s.key)}
+                >
+                  ×
+                </button>
+              </div>
             ))}
             {project && (
               <button

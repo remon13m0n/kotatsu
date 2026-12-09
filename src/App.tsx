@@ -753,6 +753,7 @@ function App({ saved }: { saved: Workspace }) {
               open={panelOpen}
               focused={panelFocused}
               onSelect={selectShell}
+              onClose={closeShell}
               onAdd={addShell}
               onToggle={togglePanel}
               onTitle={(key, t) => setTitles((prev) => ({ ...prev, [key]: t }))}
