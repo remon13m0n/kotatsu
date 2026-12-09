@@ -6,7 +6,7 @@ use serde_json::Value;
 use super::claude;
 use crate::hook_server::CharacterStatus;
 
-const EVENTS: [&str; 6] = ["UserPromptSubmit", "PreToolUse", "PostToolUse", "PermissionRequest", "Stop", "Interrupt"];
+const EVENTS: [&str; 5] = ["UserPromptSubmit", "PreToolUse", "PostToolUse", "Stop", "Interrupt"];
 
 // codex は承認した hook をコマンド文字列のハッシュで覚えるので、URL を埋め込むとセッションごとに承認し直しになる。
 // 文字列は固定にし、セッションごとに変わる URL は環境変数で渡す
@@ -78,10 +78,10 @@ pub fn read_zukai(event: &Value, body: &mut String) {
     }
 }
 
-// codex は Claude 互換の形で hook を送ってくる。許可待ちだけ Notification ではなく PermissionRequest で届く
 pub fn to_status(hook: &Value) -> Option<CharacterStatus> {
     match hook["hook_event_name"].as_str()? {
-        "PermissionRequest" => Some(CharacterStatus::Waiting),
+        // 起動済みセッションから届いても、手動承認が必要かは分からないため現在の状態を維持する。
+        "PermissionRequest" => None,
         // 中断すると Stop が来ないので、これを受けないと作業中のまま残る
         "Interrupt" => Some(CharacterStatus::Idle),
         _ => claude::to_status(hook),
@@ -98,8 +98,8 @@ mod tests {
     }
 
     #[test]
-    fn permission_request_becomes_waiting() {
-        assert_eq!(status_of(json!({ "hook_event_name": "PermissionRequest" })), Some(json!({ "kind": "waiting" })));
+    fn permission_request_does_not_change_status() {
+        assert_eq!(status_of(json!({ "hook_event_name": "PermissionRequest" })), None);
     }
 
     #[test]
