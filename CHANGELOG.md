@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.3.0](https://github.com/remon13m0n/kotatsu/compare/v0.2.0...v0.3.0) (2026-12-11)
+
+
+### Features
+
+* OpenCodeのセッションを起動できるようにする ([135186a](https://github.com/remon13m0n/kotatsu/commit/135186a77c736c1b4a6a1daab58f29a724df6779))
+* シズクの立ち絵をコマ送りで表示する ([04d26f2](https://github.com/remon13m0n/kotatsu/commit/04d26f2853f182597b84ac7ed94465167647d08b))
+
+
+### Bug Fixes
+
+* Codexの作業中に許可待ちを表示しない ([f1b441e](https://github.com/remon13m0n/kotatsu/commit/f1b441edafee98c0674db6d00c964057490bcdc0))
+* ターミナルの閉じるボタンと右クリックメニュー位置を修正 ([cbba8e5](https://github.com/remon13m0n/kotatsu/commit/cbba8e589ed5d3a1fdd5402b010e507bda71299d))
+
 ## 0.2.0 (2026-12-09)
 
 
