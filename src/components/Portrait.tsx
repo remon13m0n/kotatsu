@@ -19,7 +19,7 @@ const FACES: Record<Kind, string> = {
 // 中央寄せで顔が左右にずれないよう、末尾を空白で埋めて文字数を揃える
 const FRAMES: Partial<Record<Kind, readonly string[]>> = {
   thinking: ["(｡-_-｡)  ", "(｡-_-｡). ", "(｡-_-｡).."],
-  working: ["φ(¬_¬)  ", "φ(¬_¬)ｶ ", "φ(¬_¬)ｶﾘ"],
+  working: ["(¬_¬)っ  ", "(¬_¬)っｶ ", "(¬_¬)っｶﾀ"],
 };
 const FRAME_MS = 400;
 
