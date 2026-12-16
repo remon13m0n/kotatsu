@@ -16,6 +16,7 @@ export type FileView = {
   title: string;
   diff: boolean;
   dir: string;
+  reveal?: () => Promise<void>;
   imageRoot?: string | Promise<string>;
   text?: string;
   error?: string;

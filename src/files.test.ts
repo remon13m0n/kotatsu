@@ -22,3 +22,10 @@ test("フォルダを先に、それぞれを名前順に並べる", () => {
     ["c", "z", "a.md", "b.md"],
   );
 });
+
+test("末尾が / の項目は中身を読む前でもフォルダとして表示する", () => {
+  const tree = buildTree(["src/", "a.txt", ""]);
+  assert.deepEqual(tree.get("src"), new Map());
+  assert.equal(tree.get("a.txt"), null);
+  assert.equal(tree.size, 2);
+});

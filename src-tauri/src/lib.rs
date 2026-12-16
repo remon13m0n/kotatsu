@@ -140,6 +140,7 @@ pub fn run() {
             git::git_full_hash,
             files::existing_paths,
             files::read_text,
+            files::list_directory,
             files::read_project_file,
             files::read_project_image,
             files::read_image_at,

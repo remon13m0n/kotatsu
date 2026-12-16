@@ -51,6 +51,7 @@ export const zukaiLastReply = (id: PtyId) => invoke<void>("zukai_last_reply", { 
 
 export const gitStatus = (dir: string) => invoke<string>("git_status", { dir });
 export const gitNumstat = (dir: string) => invoke<string>("git_numstat", { dir });
+export const listDirectory = (dir: string, path: string) => invoke<string>("list_directory", { dir, path });
 export const gitFiles = (dir: string) => invoke<string>("git_files", { dir });
 export const gitShow = (dir: string, rev: string) => invoke<string>("git_show", { dir, rev });
 export const gitLog = (dir: string) => invoke<string>("git_log", { dir });

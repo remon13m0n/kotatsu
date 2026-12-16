@@ -1,6 +1,6 @@
-import { useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { buildTree, sortedEntries, type Tree } from "../files";
-import { gitFiles } from "../ipc";
+import { gitFiles, listDirectory } from "../ipc";
 import type { Project } from "../types";
 import { showCopyMenu, usePoll } from "./GitPanel";
 
@@ -23,21 +23,11 @@ export function FileTree({ project, tick, onOpen }: Props) {
       return next;
     });
 
-  if (list?.error) {
-    return (
-      <div className="git">
-        <h2 className="sidebar-heading">{project.name} · FILES</h2>
-        <p className="git-note">ファイルの一覧は git リポジトリでだけ出せます。</p>
-        <pre className="git-error">{list.error}</pre>
-      </div>
-    );
-  }
-
   return (
     <div className="git">
       <h2 className="sidebar-heading">{project.name} · FILES</h2>
       <ul className="tree" role="tree" aria-label="ファイル">
-        <Branch dir={project.dir} tree={tree} prefix="" depth={0} open={open} onToggle={toggle} onOpen={onOpen} />
+        <Branch dir={project.dir} tree={list?.error !== undefined ? undefined : tree} prefix="" depth={0} open={open} onToggle={toggle} onOpen={onOpen} />
       </ul>
     </div>
   );
@@ -45,7 +35,7 @@ export function FileTree({ project, tick, onOpen }: Props) {
 
 type BranchProps = {
   dir: string;
-  tree: Tree;
+  tree?: Tree;
   prefix: string;
   depth: number;
   open: ReadonlySet<string>;
@@ -54,7 +44,22 @@ type BranchProps = {
 };
 
 // 閉じたフォルダの中は描画しないので、ファイルが多いリポジトリでも開いた分しか DOM にならない
-function Branch({ dir, tree, prefix, depth, open, onToggle, onOpen }: BranchProps) {
+function Branch(props: BranchProps) {
+  if (!props.tree) return <Directory {...props} />;
+  return <Entries {...props} tree={props.tree} />;
+}
+
+function Directory(props: BranchProps) {
+  const { prefix, dir } = props;
+  const load = useCallback((root: string) => listDirectory(root, prefix), [prefix]);
+  const list = usePoll(dir, load, 0);
+  const tree = useMemo(() => buildTree(list?.out?.split("\0") ?? []), [list?.out]);
+  if (list?.error) return <li className="git-error">{list.error}</li>;
+  if (list?.out === "") return <li className="git-note">空のフォルダです。</li>;
+  return <Entries {...props} tree={tree} lazy />;
+}
+
+function Entries({ dir, tree, prefix, depth, open, onToggle, onOpen, lazy }: BranchProps & { tree: Tree; lazy?: boolean }) {
   return sortedEntries(tree).map(([name, child]) => {
     const path = prefix + name;
     const expanded = child !== null && open.has(path);
@@ -80,7 +85,7 @@ function Branch({ dir, tree, prefix, depth, open, onToggle, onOpen }: BranchProp
         </button>
         {expanded && (
           <ul role="group">
-            <Branch dir={dir} tree={child} prefix={`${path}/`} depth={depth + 1} open={open} onToggle={onToggle} onOpen={onOpen} />
+            <Branch dir={dir} tree={lazy ? undefined : child} prefix={`${path}/`} depth={depth + 1} open={open} onToggle={onToggle} onOpen={onOpen} />
           </ul>
         )}
       </li>

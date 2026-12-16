@@ -1,3 +1,5 @@
+import { homeDir, join } from "@tauri-apps/api/path";
+import { revealItemInDir } from "@tauri-apps/plugin-opener";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { confirm, open } from "@tauri-apps/plugin-dialog";
 import { ExplainerPane, type PaneTab } from "./components/ExplainerPane";
@@ -237,10 +239,9 @@ function App({ saved }: { saved: Workspace }) {
     load: () => Promise<string>,
     dir: string,
     live = true,
-    toggle?: () => void,
-    imageRoot?: string | Promise<string>,
+    options: Pick<FileView, "toggle" | "imageRoot" | "reveal"> = {},
   ) {
-    const view: FileView = { title, diff, dir, reload: live ? load : undefined, toggle, imageRoot };
+    const view: FileView = { title, diff, dir, reload: live ? load : undefined, ...options };
     setFileView(dir, () => view);
     setPaneTab("file");
     setExplainerOpen(true);
@@ -252,21 +253,31 @@ function App({ saved }: { saved: Workspace }) {
     );
   }
   const openDiff = (dir: string, path: string, repoRelative = true) =>
-    showFile(path, true, () => gitDiff(dir, path, repoRelative), dir, true, () => openProjectFile(dir, path, repoRelative));
+    showFile(path, true, () => gitDiff(dir, path, repoRelative), dir, true, {
+      toggle: () => openProjectFile(dir, path, repoRelative),
+      reveal: async () => revealItemInDir(await join(repoRelative ? await gitToplevel(dir) : dir, path)),
+    });
   const openProjectFile = (dir: string, path: string, repoRelative = false) => {
     const root = repoRelative ? gitToplevel(dir) : dir;
+    const reveal = async () => revealItemInDir(await join(await root, path));
     if (imageType(path)) {
-      showFile(path, false, async () => readProjectImage(await root, path), dir, false);
+      showFile(path, false, async () => readProjectImage(await root, path), dir, false, { reveal });
     } else {
       showFile(path, false, async () => readProjectFile(await root, path), dir, true,
-        () => openDiff(dir, path, repoRelative), root);
+        { toggle: () => openDiff(dir, path, repoRelative), imageRoot: root, reveal });
     }
   };
   const openFile = (dir: string, spec: string) => {
     // claude やシェルのリンクは本体のフォルダ基準なので、worktree を見ていたら本体に戻さないと開いても表示されない
     setViewDirs(({ [dir]: _, ...rest }) => rest);
-    if (imageType(spec)) showFile(spec, false, () => readImageAt(dir, spec), dir, false);
-    else showFile(spec, false, () => readText(dir, spec), dir);
+    const reveal = async () => {
+      const path = spec.replace(/(:[0-9]+){1,2}$/, "");
+      if (path.startsWith("/")) return revealItemInDir(path);
+      if (path.startsWith("~/")) return revealItemInDir(await join(await homeDir(), path.slice(2)));
+      return revealItemInDir(await join(dir, path));
+    };
+    if (imageType(spec)) showFile(spec, false, () => readImageAt(dir, spec), dir, false, { reveal });
+    else showFile(spec, false, () => readText(dir, spec), dir, true, { reveal });
   };
 
   // claude が書き換えたファイルや diff を開き直さずに追えるよう、右ペインで見ている間だけ読み直す

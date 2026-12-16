@@ -6,14 +6,14 @@ export function buildTree(paths: string[]): Tree {
   for (const path of paths) {
     const parts = path.split("/");
     const name = parts.pop();
-    if (!name) continue;
+    if (!path) continue;
     let node = root;
     for (const part of parts) {
       let child = node.get(part);
       if (!child) node.set(part, (child = new Map()));
       node = child;
     }
-    node.set(name, null);
+    if (name) node.set(name, null);
   }
   return root;
 }

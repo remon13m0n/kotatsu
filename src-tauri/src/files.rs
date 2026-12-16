@@ -91,6 +91,34 @@ fn in_project(dir: &str, path: &str) -> Result<PathBuf, String> {
     Ok(real)
 }
 
+// Git の一覧がないときは展開した階層だけ読む。末尾の / で空のフォルダも区別する。
+fn directory_entries(dir: &str, path: &str) -> Result<String, String> {
+    let entries = std::fs::read_dir(in_project(dir, path)?).map_err(|e| e.to_string())?;
+    let mut out = String::new();
+    for entry in entries {
+        let entry = entry.map_err(|e| e.to_string())?;
+        let Ok(name) = entry.file_name().into_string() else { continue };
+        if name == ".git" {
+            continue;
+        }
+        // リンク先をフォルダとして再帰的に辿らない
+        let kind = entry.file_type().map_err(|e| e.to_string())?;
+        out.push_str(&name);
+        if kind.is_dir() {
+            out.push('/');
+        }
+        out.push('\0');
+    }
+    Ok(out)
+}
+
+#[tauri::command]
+pub async fn list_directory(dir: String, path: String) -> Result<String, String> {
+    tauri::async_runtime::spawn_blocking(move || directory_entries(&dir, &path))
+        .await
+        .map_err(|e| e.to_string())?
+}
+
 pub fn read_in_project(dir: &str, path: &str) -> Result<String, String> {
     read_file(&in_project(dir, path)?)
 }
@@ -133,6 +161,19 @@ pub async fn read_project_file(dir: String, path: String) -> Result<String, Stri
 mod tests {
     use super::{lexical, read_file, read_image, read_image_in_project, read_in_project, split_position};
     use std::path::Path;
+
+    #[test]
+    fn lists_one_directory_without_git() {
+        let temp = tempfile::tempdir().unwrap();
+        let root = temp.path();
+        std::fs::create_dir(root.join("src")).unwrap();
+        std::fs::write(root.join("src/a.txt"), "a").unwrap();
+        let dir = root.to_str().unwrap();
+        assert_eq!(super::directory_entries(dir, "").unwrap(), "src/\0");
+        std::fs::create_dir(root.join("src/.git")).unwrap();
+        assert_eq!(super::directory_entries(dir, "src").unwrap(), "a.txt\0");
+        assert!(super::directory_entries(dir, "..").is_err());
+    }
 
     #[test]
     fn splits_line_and_column() {

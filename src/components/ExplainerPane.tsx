@@ -1,3 +1,7 @@
+import { LogicalPosition } from "@tauri-apps/api/dpi";
+import { Menu } from "@tauri-apps/api/menu";
+import { message } from "@tauri-apps/plugin-dialog";
+import { PLATFORM } from "../shortcuts";
 import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent, type SyntheticEvent } from "react";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { imageType } from "../files";
@@ -27,6 +31,8 @@ export function ExplainerPane({ html, file, tab, color, onTab, onCloseFile, onCl
   const [resizing, setResizing] = useState(false);
   const [preview, setPreview] = useState(true);
   const shown = tab === "file" ? file : undefined;
+  const reveal = file?.reveal;
+  const revealLabel = PLATFORM === "mac" ? "Finder で表示" : "「ファイル」で表示";
   const markdown = shown !== undefined && isMarkdown(shown);
 
   // pointer capture を取らないと、ドラッグ中にカーソルが xterm に入ったとき文字選択が始まってしまう。
@@ -93,7 +99,26 @@ export function ExplainerPane({ html, file, tab, color, onTab, onCloseFile, onCl
           </button>
           {file && (
             <span className="pane-tab pane-file-tab" data-selected={tab === "file"}>
-              <button type="button" role="tab" aria-selected={tab === "file"} title={file.title} onClick={() => onTab("file")}>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={tab === "file"}
+                title={reveal ? `${file.title}（右クリックで${revealLabel}）` : file.title}
+                onClick={() => onTab("file")}
+                onContextMenu={(e) => {
+                  if (!reveal) return;
+                  e.preventDefault();
+                  const position = new LogicalPosition(e.clientX, e.clientY);
+                  const action = () => {
+                    void reveal().catch((error) =>
+                      message(`ファイルの場所を開けませんでした。\n${error}`, { kind: "error" }),
+                    );
+                  };
+                  void Menu.new({ items: [{ text: revealLabel, action }] })
+                    .then((menu) => menu.popup(position))
+                    .catch((error) => message(`メニューを開けませんでした。\n${error}`, { kind: "error" }));
+                }}
+              >
                 {file.title}
               </button>
               <button type="button" className="pane-tab-close" aria-label={`${file.title} を閉じる`} onClick={onCloseFile}>
