@@ -85,7 +85,7 @@ export function Terminal({ dir, spawn, onSpawn, onTitle, onFocus, onTouch, activ
     });
     // Codex 自身の選択は xterm の選択とは別で、コピー指示が PTY 経由で届く。
     const clipboard = term.parser.registerOscHandler(52, (data) => {
-      if (PLATFORM === "linux" && document.hasFocus() && el.contains(document.activeElement)) {
+      if (document.hasFocus() && el.contains(document.activeElement)) {
         const text = decodeClipboardWrite(data);
         if (text) void copyText(text).catch((error) => console.error("コピーに失敗しました", error));
       }
