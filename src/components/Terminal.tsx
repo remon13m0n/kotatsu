@@ -83,11 +83,13 @@ export function Terminal({ dir, spawn, onSpawn, onTitle, onFocus, onTouch, activ
         },
       },
     });
+    const writeClipboard = (text: string | null) => {
+      if (text) void copyText(text).catch((error) => console.error("コピーに失敗しました", error));
+    };
     // Codex 自身の選択は xterm の選択とは別で、コピー指示が PTY 経由で届く。
     const clipboard = term.parser.registerOscHandler(52, (data) => {
       if (document.hasFocus() && el.contains(document.activeElement)) {
-        const text = decodeClipboardWrite(data);
-        if (text) void copyText(text).catch((error) => console.error("コピーに失敗しました", error));
+        writeClipboard(decodeClipboardWrite(data));
       }
       return true;
     });
@@ -167,11 +169,16 @@ export function Terminal({ dir, spawn, onSpawn, onTitle, onFocus, onTouch, activ
     // クリックでフォーカスが移ったときも、ショートカットの対象をこのターミナルにする
     const handleFocus = () => focusedIn();
     el.addEventListener("focusin", handleFocus);
-    // onSelectionChange はドラッグ中の mousemove でも発火し、WebKit はユーザー操作の外からのクリップボード書き込みを拒むため mouseup で拾う
-    const handleMouseUp = () => {
-      if (shouldCopy() && term.hasSelection()) navigator.clipboard.writeText(term.getSelection());
+    // 端末の外でドラッグを終えた場合も、選択を始めた端末だけがコピーする。
+    const handleMouseUp = (event: MouseEvent) => {
+      if (event.button === 0 && shouldCopy()) writeClipboard(term.getSelection());
     };
-    el.addEventListener("mouseup", handleMouseUp);
+    const handleMouseDown = (event: MouseEvent) => {
+      if (event.button === 0 && shouldCopy()) {
+        document.addEventListener("mouseup", handleMouseUp, { capture: true, once: true });
+      }
+    };
+    el.addEventListener("mousedown", handleMouseDown, true);
     // focusin は主修飾キー+数字で切り替えただけでも来る。term.onScroll は出力で画面が送られたときも来る。
     // onData は xterm が問い合わせに自動で返す応答でも来る。どれも人が触った合図にならないので、DOM の操作だけを拾う。
     // xterm がキーやホイールのイベントを止めるため、キャプチャで先に受け取る
@@ -188,7 +195,8 @@ export function Terminal({ dir, spawn, onSpawn, onTitle, onFocus, onTouch, activ
       disposed = true;
       observer.disconnect();
       el.removeEventListener("focusin", handleFocus);
-      el.removeEventListener("mouseup", handleMouseUp);
+      el.removeEventListener("mousedown", handleMouseDown, true);
+      document.removeEventListener("mouseup", handleMouseUp, true);
       for (const type of touchEvents) el.removeEventListener(type, handleTouch, { capture: true });
       input.dispose();
       resize.dispose();
