@@ -3,7 +3,8 @@ import { Terminal as XTerm, type IBufferLine } from "@xterm/xterm";
 import { FitAddon } from "@xterm/addon-fit";
 import "@xterm/xterm/css/xterm.css";
 import { openUrl } from "@tauri-apps/plugin-opener";
-import { existingPaths, ptyKill, ptyResize, ptyWrite, type PtySpawner } from "../ipc";
+import { copyText, existingPaths, ptyKill, ptyResize, ptyWrite, type PtySpawner } from "../ipc";
+import { decodeClipboardWrite } from "../osc52";
 import { findLinks } from "../links";
 import { isPrimaryModifier, PLATFORM, shortcutOf } from "../shortcuts";
 import type { PtyId } from "../types";
@@ -81,6 +82,14 @@ export function Terminal({ dir, spawn, onSpawn, onTitle, onFocus, onTouch, activ
           if (isPrimaryModifier(e, PLATFORM)) open(uri, true);
         },
       },
+    });
+    // Codex 自身の選択は xterm の選択とは別で、コピー指示が PTY 経由で届く。
+    const clipboard = term.parser.registerOscHandler(52, (data) => {
+      if (PLATFORM === "linux" && document.hasFocus() && el.contains(document.activeElement)) {
+        const text = decodeClipboardWrite(data);
+        if (text) void copyText(text).catch((error) => console.error("コピーに失敗しました", error));
+      }
+      return true;
     });
     const fit = new FitAddon();
     term.loadAddon(fit);
@@ -185,6 +194,7 @@ export function Terminal({ dir, spawn, onSpawn, onTitle, onFocus, onTouch, activ
       resize.dispose();
       title.dispose();
       links.dispose();
+      clipboard.dispose();
       term.dispose();
       termRef.current = null;
       idPromise.then(ptyKill);
