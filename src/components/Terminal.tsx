@@ -113,6 +113,38 @@ export function Terminal({ dir, spawn, onSpawn, onTitle, onFocus, onTouch, activ
     term.open(el);
     fit.fit();
     termRef.current = term;
+    // TODO: xterm.js の IME 入力再送が修正されたら、この回避処理を削除する。
+    // https://github.com/xtermjs/xterm.js/issues/6078
+    // 大文字やスペースが隠し textarea に残ることがあるため、変換中と読み上げ中を避けて掃除する。
+    const textarea = term.textarea;
+    let composing = false;
+    let clearTextareaTimer: number | undefined;
+    const clearTextarea = () => {
+      if (!textarea || composing || term.options.screenReaderMode) return;
+      if (clearTextareaTimer !== undefined) window.clearTimeout(clearTextareaTimer);
+      clearTextareaTimer = window.setTimeout(() => {
+        clearTextareaTimer = undefined;
+        if (!composing && !term.options.screenReaderMode) textarea.value = "";
+      }, 0);
+    };
+    const handleCompositionStart = () => {
+      composing = true;
+      if (clearTextareaTimer !== undefined) {
+        window.clearTimeout(clearTextareaTimer);
+        clearTextareaTimer = undefined;
+      }
+    };
+    const handleCompositionEnd = () => {
+      composing = false;
+      clearTextarea();
+    };
+    const handleKeyUp = (event: KeyboardEvent) => {
+      // keyCode 229 は IME が処理中の印なので、変換確定の Enter 以外では掃除しない。
+      if (!event.isComposing && (event.keyCode !== 229 || event.key === "Enter")) clearTextarea();
+    };
+    textarea?.addEventListener("compositionstart", handleCompositionStart);
+    textarea?.addEventListener("compositionend", handleCompositionEnd);
+    textarea?.addEventListener("keyup", handleKeyUp);
     // xterm は open の時点でマス目の幅を測るので、同梱フォントの読み込みが間に合わないと予備のフォントの幅で固まり、日本語の字の間が空く。
     // 読み込みが落ち着いてから測り直させる。同じ値の代入は無視されるので、いったん別の値を挟む
     let disposed = false;
@@ -193,6 +225,10 @@ export function Terminal({ dir, spawn, onSpawn, onTitle, onFocus, onTouch, activ
 
     return () => {
       disposed = true;
+      if (clearTextareaTimer !== undefined) window.clearTimeout(clearTextareaTimer);
+      textarea?.removeEventListener("compositionstart", handleCompositionStart);
+      textarea?.removeEventListener("compositionend", handleCompositionEnd);
+      textarea?.removeEventListener("keyup", handleKeyUp);
       observer.disconnect();
       el.removeEventListener("focusin", handleFocus);
       el.removeEventListener("mousedown", handleMouseDown, true);
