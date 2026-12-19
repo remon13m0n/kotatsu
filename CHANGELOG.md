@@ -1,5 +1,21 @@
 # Changelog
 
+## [0.4.0](https://github.com/remon13m0n/kotatsu/compare/v0.3.0...v0.4.0) (2026-12-19)
+
+
+### Features
+
+* **files:** Git 管理外のファイル一覧と右ペインから保存場所を開くメニューを追加 ([39a0ad6](https://github.com/remon13m0n/kotatsu/commit/39a0ad6856dde0efe8099f890d89e669f292cb55))
+
+
+### Bug Fixes
+
+* **portrait:** 作業中の顔文字の擬音を「カリカリ」から「カタカタ」に変更 ([faa160a](https://github.com/remon13m0n/kotatsu/commit/faa160aed48f419e16b0915176c5369fcac24f59))
+* **terminal:** IME確定後の古い入力再送を抑える ([ca738fc](https://github.com/remon13m0n/kotatsu/commit/ca738fc19acf31bf3750ff9d220d11b0c24e8384))
+* **terminal:** Linux で OSC 52 によるクリップボードへのコピーに対応 ([3ead99e](https://github.com/remon13m0n/kotatsu/commit/3ead99e5c92416135a22d9279573e2c9f1fb86e6))
+* **terminal:** macOS でも OSC 52 によるクリップボードへのコピーに対応 ([c1571cb](https://github.com/remon13m0n/kotatsu/commit/c1571cbacb1cc4a221cffcfa27836a413c89992e))
+* **terminal:** 下部パネルで選択した文字を Rust 経由で自動コピーする ([6910afc](https://github.com/remon13m0n/kotatsu/commit/6910afcb992fb9ac038a449dbc34ffe1925ad132))
+
 ## [0.3.0](https://github.com/remon13m0n/kotatsu/compare/v0.2.0...v0.3.0) (2026-12-11)
 
 
