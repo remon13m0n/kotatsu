@@ -79,3 +79,10 @@ test("Linux では Ctrl+F が検索、Ctrl+G が行移動になる", () => {
   assert.equal(findKeyOf(key("f", { ctrlKey: true }), "linux"), "find");
   assert.equal(findKeyOf(key("g", { ctrlKey: true }), "linux"), "goto");
 });
+
+test("ファイル名の検索は macOS では Cmd+P、Linux では Ctrl+Shift+P になり、シェルの Ctrl+P は奪わない", () => {
+  assert.deepEqual(shortcutOf(key("p", { metaKey: true }), "mac"), { type: "findFile" });
+  assert.deepEqual(shortcutOf(key("P", { ctrlKey: true, shiftKey: true }, "KeyP"), "linux"), { type: "findFile" });
+  assert.equal(shortcutOf(key("p", { ctrlKey: true }, "KeyP"), "mac"), undefined);
+  assert.equal(shortcutOf(key("p", { ctrlKey: true }, "KeyP"), "linux"), undefined);
+});

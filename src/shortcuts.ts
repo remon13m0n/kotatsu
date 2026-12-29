@@ -11,6 +11,7 @@ export type Shortcut =
   | { type: "togglePanel" }
   | { type: "switchArea" }
   | { type: "openProject" }
+  | { type: "findFile" }
   | { type: "newTerminal" }
   | { type: "closeTerminal" }
   | { type: "sidebarTab"; tab: SidebarTab }
@@ -33,6 +34,7 @@ export type ShortcutLabels = {
   find: string;
   findNext: string;
   gotoLine: string;
+  findFile: string;
 };
 
 export function shortcutLabelsFor(platform: ShortcutPlatform): ShortcutLabels {
@@ -54,6 +56,7 @@ export function shortcutLabelsFor(platform: ShortcutPlatform): ShortcutLabels {
     find: `${primary}+F`,
     findNext: platform === "mac" ? "Cmd+G / Cmd+Shift+G" : "Enter / Shift+Enter",
     gotoLine: "Ctrl+G",
+    findFile: `${app}+P`,
   };
 }
 
@@ -73,6 +76,7 @@ export function shortcutCheatsheet(platform: ShortcutPlatform): [keys: string, a
     [labels.cheatsheet, "この一覧を開閉"],
     [labels.commit, "Git のコミット"],
     [labels.openLink, "ファイルパスや URL を開く"],
+    [labels.findFile, "ファイル名で開く"],
     [labels.find, "右ペインのファイルや差分を検索"],
     [labels.findNext, "次 / 前の一致へ"],
     [labels.gotoLine, "右ペインのファイルの行へ移動"],
@@ -128,6 +132,8 @@ function macShortcutOf(e: Keys): Shortcut | undefined {
   switch (e.key) {
     case "o":
       return { type: "openProject" };
+    case "p":
+      return { type: "findFile" };
     case "n":
       return { type: "newTerminal" };
     case "w":
@@ -162,6 +168,7 @@ function linuxShortcutOf(e: Keys): Shortcut | undefined {
     if (e.code === "KeyN") return { type: "newTerminal" };
     if (e.code === "KeyW") return { type: "closeTerminal" };
     if (e.code === "KeyO") return { type: "openProject" };
+    if (e.code === "KeyP") return { type: "findFile" };
     if (e.code === "Comma") return { type: "cheatsheet" };
     return undefined;
   }

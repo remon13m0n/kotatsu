@@ -1364,6 +1364,49 @@ body,
   cursor: pointer;
 }
 
+.palette {
+  width: min(600px, 80vw);
+  margin-top: 12vh;
+  padding: 8px;
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  background: var(--bg-raised);
+  color: var(--fg);
+}
+
+.palette::backdrop { background: rgb(0 0 0 / 0.5); }
+
+.palette input {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 6px 8px;
+  border: 1px solid var(--line-strong);
+  border-radius: 4px;
+  background: var(--bg);
+  color: var(--fg);
+  font: inherit;
+}
+
+.palette ul {
+  max-height: 50vh;
+  margin: 8px 0 0;
+  padding: 0;
+  overflow: auto;
+  list-style: none;
+}
+
+.palette li {
+  padding: 4px 8px;
+  border-radius: 4px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.palette li:hover { background: var(--bg-bar); }
+.palette li[aria-selected="true"] { background: var(--line-strong); }
+
 .notice {
   display: flex;
   align-items: center;

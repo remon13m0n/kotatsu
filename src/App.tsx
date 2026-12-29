@@ -3,6 +3,7 @@ import { revealItemInDir } from "@tauri-apps/plugin-opener";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { confirm, open } from "@tauri-apps/plugin-dialog";
 import { ExplainerPane, type PaneTab } from "./components/ExplainerPane";
+import { FilePalette } from "./components/FilePalette";
 import { FileTree } from "./components/FileTree";
 import { GitPanel, POLL_MS, usePoll } from "./components/GitPanel";
 import { Portrait, type PortraitStyle } from "./components/Portrait";
@@ -137,6 +138,8 @@ function App({ saved }: { saved: Workspace }) {
   const [paneTab, setPaneTab] = useState<PaneTab>("zukai");
   // 長い返答のたびに Haiku の利用分が増えるので、起動するたびに切った状態から始める
   const [autoZukai, setAutoZukaiState] = useState(false);
+  // 開いている間に worktree が切り替わっても一覧と開く先がずれないよう、開いた時点のフォルダを持つ
+  const [paletteDir, setPaletteDir] = useState<string>();
   const cheatsheet = useRef<HTMLDialogElement>(null);
   const [explainers, setExplainers] = useState<Record<PtyId, string>>({});
   // 書いている途中で閉じたペインを、続きが届くたびに開き直さないよう、開くのは書き始めの 1 回だけにする
@@ -360,6 +363,8 @@ function App({ saved }: { saved: Workspace }) {
         return switchArea();
       case "openProject":
         return openProject();
+      case "findFile":
+        return setPaletteDir(viewDir);
       case "newTerminal":
         if (!currentDir) return;
         return panelFocused ? addShell(currentDir) : addSession(currentDir);
@@ -794,6 +799,13 @@ function App({ saved }: { saved: Workspace }) {
           />
         )}
       </div>
+      {paletteDir !== undefined && (
+        <FilePalette
+          dir={paletteDir}
+          onOpen={(path) => openProjectFile(paletteDir, path)}
+          onClose={() => setPaletteDir(undefined)}
+        />
+      )}
       <dialog ref={cheatsheet} className="cheatsheet">
         <table>
           <tbody>
