@@ -820,6 +820,10 @@ body,
 .group[data-color="2"] { --group: var(--group-3); }
 .group[data-color="3"] { --group: var(--group-4); }
 
+[data-drop="self"] { opacity: 0.5; }
+[data-drop="before"] { box-shadow: 0 -2px 0 var(--group); }
+[data-drop="after"] { box-shadow: 0 2px 0 var(--group); }
+
 .group-header {
   display: flex;
   align-items: stretch;

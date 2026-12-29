@@ -38,6 +38,14 @@ export function parseWorkspace(text: string | null): Workspace {
   return { projects, sessions };
 }
 
+/** to は動かす前の一覧での隙間の位置（0 が先頭の前、list.length が末尾の後ろ） */
+export function moveItem<T>(list: readonly T[], from: number, to: number): T[] {
+  const next = [...list];
+  const item = next.splice(from, 1);
+  next.splice(to > from ? to - 1 : to, 0, ...item);
+  return next;
+}
+
 export function restoreSessions(saved: SavedSession[]): AgentSession[] {
   const sessions: AgentSession[] = [];
   for (const { dir, agent, persona, sessionId } of saved) {

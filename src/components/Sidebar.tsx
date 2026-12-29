@@ -5,6 +5,7 @@ import type { Agent, CharacterStatus, Project } from "../types";
 import { PLATFORM, shortcutLabelsFor } from "../shortcuts";
 import { SessionPortrait, type PortraitStyle } from "./Portrait";
 import { usePaneWidth } from "./usePaneWidth";
+import { useReorder } from "./useReorder";
 
 export type SessionView = {
   key: number;
@@ -25,6 +26,8 @@ type Props = {
   onOpen: () => void;
   onClose: (dir: string) => void;
   onCloseSession: (key: number) => void;
+  /** dir が null ならワークスペースを、そうでなければそのワークスペースの中のセッションを並べ替える */
+  onReorder: (dir: string | null, from: number, to: number) => void;
   agent: Agent;
   agents: readonly Agent[];
   portraitStyle: PortraitStyle;
@@ -73,6 +76,7 @@ export function Sidebar({
   onOpen,
   onClose,
   onCloseSession,
+  onReorder,
   agent,
   agents,
   portraitStyle,
@@ -84,6 +88,7 @@ export function Sidebar({
   children,
 }: Props) {
   const { width, resizing, handlers } = usePaneWidth("right");
+  const reorder = useReorder(onReorder);
   const now = useNow(groups.some((g) => g.sessions.some((s) => s.status.kind === "thinking")));
   const unread = groups.reduce((n, g) => n + g.sessions.filter((s) => s.unread).length, 0);
   const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(new Set());
@@ -104,7 +109,7 @@ export function Sidebar({
     });
 
   return (
-    <aside className="sidebar" aria-label="サイドバー" style={{ width }} data-resizing={resizing}>
+    <aside className="sidebar" aria-label="サイドバー" style={{ width }} data-resizing={resizing || reorder.dragging}>
       <div className="sidebar-scroll">
         <div role="tablist" aria-label="サイドバーの表示" className="sidebar-tabs">
           <button
@@ -171,10 +176,10 @@ export function Sidebar({
           <>
             <h2 className="sidebar-heading">WORKSPACES</h2>
             <ul className="groups">
-              {groups.map((g) => {
+              {groups.map((g, i) => {
                 const open = !collapsed.has(g.dir);
                 return (
-                  <li key={g.dir} className="group" data-color={g.color}>
+                  <li key={g.dir} className="group" data-color={g.color} data-reorder data-drop={reorder.dropMark(null, i, groups.length)}>
                     <div className="group-header">
                       <button
                         type="button"
@@ -182,6 +187,7 @@ export function Sidebar({
                         aria-expanded={open}
                         title={g.dir}
                         onClick={() => toggle(g.dir)}
+                        {...reorder.handlers(null)}
                       >
                         <span className="group-name">{g.name}</span>
                         <span aria-hidden="true">{open ? "▾" : "▸"}</span>
@@ -198,14 +204,17 @@ export function Sidebar({
                     </div>
                     {open && (
                       <>
-                        {g.sessions.map((s) => (
+                        {g.sessions.map((s, j) => (
                           <button
                             key={s.key}
                             type="button"
                             className="session"
                             data-kind={s.status.kind}
                             aria-current={s.key === selected}
+                            data-reorder
+                            data-drop={reorder.dropMark(g.dir, j, g.sessions.length)}
                             onClick={() => onSelect(s.key)}
+                            {...reorder.handlers(g.dir)}
                             // WebView の既定のメニューは調べる・翻訳などしか出ず、閉じる操作を足せないのでネイティブのメニューに差し替える
                             onContextMenu={(e) => {
                               e.preventDefault();

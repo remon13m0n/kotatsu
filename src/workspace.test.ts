@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { parseWorkspace, restoreSessions } from "./workspace.ts";
+import { moveItem, parseWorkspace, restoreSessions } from "./workspace.ts";
 
 test("保存したワークスペースとセッションを読み戻す", () => {
   const text = JSON.stringify({
@@ -31,6 +31,14 @@ test("知らないエージェントや、閉じたワークスペースのセ�
   });
 
   assert.deepEqual(parseWorkspace(text).sessions, [{ dir: "/a", agent: "codex", persona: false }]);
+});
+
+test("選んだ隙間に項目を移す", () => {
+  const list = ["a", "b", "c"];
+
+  assert.deepEqual(moveItem(list, 2, 0), ["c", "a", "b"]);
+  assert.deepEqual(moveItem(list, 0, 2), ["b", "a", "c"]);
+  assert.deepEqual(moveItem(list, 0, 3), ["b", "c", "a"]);
 });
 
 test("開き直すセッションに、同じフォルダとエージェントの中で 1 から番号を振る", () => {

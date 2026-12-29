@@ -15,7 +15,7 @@ import { parseStatus, parseWorktrees, worktreeOf, type Worktree } from "./git";
 import { imageType } from "./files";
 import { gitDiff, gitShow, gitStatus, gitToplevel, gitWorktrees, onExplainerUpdate, readProjectFile, readProjectImage, readImageAt, readText, onStatus, installedAgents, ptySpawnAgent, setAutoZukai, zukaiLastReply, checkUpdate, saveWorkspace } from "./ipc";
 import { PLATFORM, shortcutCheatsheet, shortcutLabelsFor, shortcutOf, type Shortcut } from "./shortcuts";
-import { restoreSessions, type Workspace } from "./workspace";
+import { moveItem, restoreSessions, type Workspace } from "./workspace";
 import {
   AGENTS,
   type Agent,
@@ -545,6 +545,17 @@ function App({ saved }: { saved: Workspace }) {
     setViewDirs(({ [dir]: _, ...others }) => others);
   }
 
+  function reorder(dir: string | null, from: number, to: number) {
+    // 一度も選んでいないと先頭を選択中とみなすので、並べ替えで表示が切り替わらないよう今の選択を固定する
+    setCurrentDir(currentDir);
+    setSelected(selected);
+    if (dir === null) return setProjects((prev) => moveItem(prev, from, to));
+    setSessions((prev) => [
+      ...prev.filter((s) => s.dir !== dir),
+      ...moveItem(prev.filter((s) => s.dir === dir), from, to),
+    ]);
+  }
+
   function selectShell(key: number) {
     const shell = shells.find((s) => s.key === key);
     if (!shell) return;
@@ -671,6 +682,7 @@ function App({ saved }: { saved: Workspace }) {
           onOpen={openProject}
           onClose={closeProject}
           onCloseSession={closeSession}
+          onReorder={reorder}
           agent={agent}
           agents={installed}
           portraitStyle={portraitStyle}
@@ -741,7 +753,8 @@ function App({ saved }: { saved: Workspace }) {
                 {currentProject.name} のセッションはすべて閉じています。「+ {agent} を追加」（{SHORTCUT_LABELS.newTerminal}）で開けます。
               </p>
             )}
-            {sessions.map((s) => (
+            {/* 並び順のまま描くと、並べ替えで xterm の DOM が差し直されてスクロール位置やフォーカスを失いうるので、開いた順に固定する */}
+            {[...sessions].sort((a, b) => a.key - b.key).map((s) => (
               <Terminal
                 key={s.key}
                 dir={s.dir}
