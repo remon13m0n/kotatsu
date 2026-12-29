@@ -1,5 +1,23 @@
 # Changelog
 
+## [0.5.0](https://github.com/remon13m0n/kotatsu/compare/v0.4.0...v0.5.0) (2026-12-29)
+
+
+### Features
+
+* **diff:** 差分の次と前の変更へ移動するキーを追加 ([bd5c9e5](https://github.com/remon13m0n/kotatsu/commit/bd5c9e536f77f7234e1a152fb13c6329d2ad7b61))
+* **files:** ファイル名で検索して開くパレットを追加 ([eb5fe5c](https://github.com/remon13m0n/kotatsu/commit/eb5fe5cbc356ba3db694aa316834af3f2cc4b1a5))
+* **pane:** 右ペインに検索と行移動を追加 ([3fac1de](https://github.com/remon13m0n/kotatsu/commit/3fac1debc14759718ac5c4f5d56b914ff0013de3))
+* **sidebar:** ワークスペースとセッションをドラッグで並べ替えられるようにする ([ccb8ec2](https://github.com/remon13m0n/kotatsu/commit/ccb8ec2149989a60e9b1bc567890d982061917d5))
+* **sidebar:** 左サイドバーの幅をドラッグと矢印キーで変えられるようにする ([b50e20c](https://github.com/remon13m0n/kotatsu/commit/b50e20ca110c27b3777166027c05e47f24a14d09))
+
+
+### Bug Fixes
+
+* scrollIntoView の戻り値で画面が落ちるのを防ぐ ([0430255](https://github.com/remon13m0n/kotatsu/commit/0430255e4110a9403e43a9587dec4b32c3bd8f01))
+* **sidebar:** 並べ替えのドラッグ状態が残る不具合を修正 ([fa0631e](https://github.com/remon13m0n/kotatsu/commit/fa0631e8aaf6c41272305ce3bbff78765980fd49))
+* ボタンを離してもターミナルの選択が続く不具合を修正 ([b7c5c28](https://github.com/remon13m0n/kotatsu/commit/b7c5c28da010e36f332e96661bba888e7b74e381))
+
 ## [0.4.0](https://github.com/remon13m0n/kotatsu/compare/v0.3.0...v0.4.0) (2026-12-19)
 
 
