@@ -6,7 +6,7 @@ import { openUrl } from "@tauri-apps/plugin-opener";
 import { copyText, existingPaths, ptyKill, ptyResize, ptyWrite, type PtySpawner } from "../ipc";
 import { decodeClipboardWrite } from "../osc52";
 import { findLinks } from "../links";
-import { isPrimaryModifier, PLATFORM, shortcutOf } from "../shortcuts";
+import { findKeyOf, isPrimaryModifier, PLATFORM, shortcutOf } from "../shortcuts";
 import type { PtyId } from "../types";
 
 // App.css の @font-face で同梱しているフォント
@@ -108,6 +108,8 @@ export function Terminal({ dir, spawn, onSpawn, onTitle, onFocus, onTouch, activ
         if (e.type === "keydown") term.input(e.key === "ArrowLeft" ? "\x1bb" : "\x1bf");
         return false;
       }
+      // xterm は Cmd+Option+↓ をエスケープシーケンスとして送る。Cmd の付かないキーは中のプログラムに譲る
+      if (e.metaKey && findKeyOf(e, PLATFORM)) return false;
       return !shortcutOf(e, PLATFORM);
     });
     term.open(el);

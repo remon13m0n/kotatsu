@@ -86,3 +86,10 @@ test("ファイル名の検索は macOS では Cmd+P、Linux では Ctrl+Shift+P
   assert.equal(shortcutOf(key("p", { ctrlKey: true }, "KeyP"), "mac"), undefined);
   assert.equal(shortcutOf(key("p", { ctrlKey: true }, "KeyP"), "linux"), undefined);
 });
+
+test("差分の変更の移動は macOS では Cmd+Option+↓↑、Linux では Alt+↓↑ になる", () => {
+  assert.equal(findKeyOf(key("ArrowDown", { metaKey: true, altKey: true }), "mac"), "nextChange");
+  assert.equal(findKeyOf(key("ArrowUp", { metaKey: true, altKey: true }), "mac"), "prevChange");
+  assert.equal(findKeyOf(key("ArrowDown", { altKey: true }), "mac"), undefined);
+  assert.equal(findKeyOf(key("ArrowDown", { altKey: true }), "linux"), "nextChange");
+});

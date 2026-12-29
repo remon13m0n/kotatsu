@@ -35,6 +35,7 @@ export type ShortcutLabels = {
   findNext: string;
   gotoLine: string;
   findFile: string;
+  nextChange: string;
 };
 
 export function shortcutLabelsFor(platform: ShortcutPlatform): ShortcutLabels {
@@ -57,6 +58,7 @@ export function shortcutLabelsFor(platform: ShortcutPlatform): ShortcutLabels {
     findNext: platform === "mac" ? "Cmd+G / Cmd+Shift+G" : "Enter / Shift+Enter",
     gotoLine: "Ctrl+G",
     findFile: `${app}+P`,
+    nextChange: platform === "mac" ? "Cmd+Option+↓ / ↑" : "Alt+↓ / ↑",
   };
 }
 
@@ -80,6 +82,7 @@ export function shortcutCheatsheet(platform: ShortcutPlatform): [keys: string, a
     [labels.find, "右ペインのファイルや差分を検索"],
     [labels.findNext, "次 / 前の一致へ"],
     [labels.gotoLine, "右ペインのファイルの行へ移動"],
+    [labels.nextChange, "差分の次 / 前の変更へ"],
   ];
 }
 
@@ -99,11 +102,14 @@ export function isImeKey(e: Pick<KeyboardEvent, "isComposing" | "keyCode">): boo
   return e.isComposing || e.keyCode === 229;
 }
 
-export type FindKey = "find" | "next" | "prev" | "goto";
+export type FindKey = "find" | "next" | "prev" | "goto" | "nextChange" | "prevChange";
 
 // shortcutOf に混ぜると、ターミナルがこのキーを中のプログラムへ渡さなくなる
 export function findKeyOf(e: Keys, platform: ShortcutPlatform): FindKey | undefined {
-  if (e.altKey) return undefined;
+  if (e.altKey) {
+    if (e.shiftKey || e.ctrlKey || e.metaKey !== (platform === "mac")) return undefined;
+    return e.key === "ArrowDown" ? "nextChange" : e.key === "ArrowUp" ? "prevChange" : undefined;
+  }
   const key = e.key.toLowerCase();
   if (key === "g" && e.ctrlKey && !e.metaKey && !e.shiftKey) return "goto";
   if (!isPrimaryModifier(e, platform)) return undefined;

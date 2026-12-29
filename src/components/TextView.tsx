@@ -35,6 +35,13 @@ function findRanges(view: Element, query: string): Range[] {
   return ranges;
 }
 
+const CHANGED = '.diff-line:not([data-kind="ctx"])';
+
+// 続けて変わった行を 1 つの変更とみなし、その先頭の行を集める
+function changeStarts(diff: Element): Element[] {
+  return [...diff.querySelectorAll(CHANGED)].filter((el) => !el.previousElementSibling?.matches(CHANGED));
+}
+
 function scrollToRange(view: Element, range: Range) {
   const scroller = view.querySelector(".code, .diff");
   if (!scroller) return;
@@ -58,6 +65,7 @@ export function TextView({ text, path, diff }: { text: string; path: string; dif
   });
   const viewRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  const lastChange = useRef<Element>(null);
   const returnTo = useRef<Element>(null);
   // claude の書き換えで中身が変わったときは探し直すだけにし、読んでいる位置を動かさない
   const shouldScroll = useRef(false);
@@ -114,14 +122,43 @@ export function TextView({ text, path, diff }: { text: string; path: string; dif
     setIndex((current + by + count) % count);
   }
 
+  function stepChange(by: 1 | -1) {
+    const scroller = viewRef.current?.querySelector(".diff");
+    if (!scroller) return;
+    const starts = changeStarts(scroller);
+    if (starts.length === 0) return;
+    const box = scroller.getBoundingClientRect();
+    const isVisible = (el: Element) => {
+      const at = el.getBoundingClientRect();
+      return at.bottom > box.top && at.top < box.bottom;
+    };
+    const last = starts.findIndex((el) => el === lastChange.current);
+    let next: number;
+    if (last >= 0 && isVisible(starts[last])) next = last + by;
+    else {
+      // 自分でスクロールしたあとは、前に跳んだ場所ではなく今見えている位置から探す
+      const above = starts.filter((el) => el.getBoundingClientRect().top < box.top).length;
+      next = by === 1 ? above : above - 1;
+    }
+    const start = starts[(next + starts.length) % starts.length];
+    lastChange.current = start;
+    start.scrollIntoView({ block: "center" });
+    // 全体が画面に収まる差分ではスクロールしないので、どこへ移ったかを光らせて示す
+    for (let el: Element | null = start; el?.matches(CHANGED); el = el.nextElementSibling)
+      el.animate([{ boxShadow: "inset 0 0 0 100px rgb(242 204 96 / 0.35)" }, { boxShadow: "inset 0 0 0 100px transparent" }], 1000);
+  }
+
   const handleKey = useEffectEvent((e: KeyboardEvent) => {
     const key = findKeyOf(e, PLATFORM);
     if (!key || (key === "goto" && diff)) return;
+    if ((key === "nextChange" || key === "prevChange") && !diff) return;
     // Cmd の付かないキーはターミナルの中のプログラムも使う
     if (!e.metaKey && e.target instanceof Element && e.target.closest(".terminal")) return;
     e.preventDefault();
     if (key === "next") step(1);
     else if (key === "prev") step(-1);
+    else if (key === "nextChange") stepChange(1);
+    else if (key === "prevChange") stepChange(-1);
     else open(key);
   });
 

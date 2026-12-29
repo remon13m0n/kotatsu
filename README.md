@@ -45,10 +45,11 @@
 | Cmd+F | Ctrl+F | 右ペインのファイルや差分を検索する（Esc で閉じる） |
 | Cmd+G／Cmd+Shift+G | Enter／Shift+Enter | 次／前の一致へ移る。macOS でも検索欄では Enter／Shift+Enter が使える |
 | Ctrl+G | Ctrl+G | 右ペインのファイルの行へ移動する（差分では使えない） |
+| Cmd+Option+↓／↑ | Alt+↓／↑ | 右ペインの差分で、次／前の変更へ移動する |
 | Shift+Enter | Shift+Enter | claude の入力欄で改行する |
 | Option+←／→ | Alt+←／→ | 単語単位でカーソルを動かす |
 
-Linux では Ctrl+N と Ctrl+W をシェル操作に使えるよう、アプリの新規・終了操作には Ctrl+Shift を使う。同じ理由で、Ctrl+F と Ctrl+G はターミナルにフォーカスがある間は効かない。macOS 既定メニューの「ウインドウを閉じる」が Cmd+W を先に取ってしまうため、メニューからは外している。
+Linux では Ctrl+N と Ctrl+W をシェル操作に使えるよう、アプリの新規・終了操作には Ctrl+Shift を使う。同じ理由で、Ctrl+F、Ctrl+G、Alt+↓／↑ はターミナルにフォーカスがある間は効かない。macOS 既定メニューの「ウインドウを閉じる」が Cmd+W を先に取ってしまうため、メニューからは外している。
 
 ## キャラクター
 
