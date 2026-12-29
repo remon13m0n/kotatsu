@@ -33,7 +33,10 @@ export function FilePalette({ dir, onOpen, onClose }: Props) {
     };
   }, [dir]);
 
-  useLayoutEffect(() => selectedRef.current?.scrollIntoView({ block: "nearest" }), [index, found]);
+  // scrollIntoView が Promise を返すブラウザでは、戻り値を返すと React が後始末の関数として呼んで落ちる
+  useLayoutEffect(() => {
+    selectedRef.current?.scrollIntoView({ block: "nearest" });
+  }, [index, found]);
 
   // 先に消すとフォーカスが元のターミナルに戻らないので、ダイアログを閉じてから onClose で消してもらう
   function choose(path: string) {

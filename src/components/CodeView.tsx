@@ -37,7 +37,10 @@ export function CodeView({ text, path, target }: { text: string; path: string; t
   const count = text.split("\n").length - (text.endsWith("\n") ? 1 : 0);
   const line = target && Math.min(Math.max(target.line, 1), count);
   const lineRef = useRef<HTMLDivElement>(null);
-  useLayoutEffect(() => lineRef.current?.scrollIntoView({ block: "center" }), [target]);
+  // scrollIntoView が Promise を返すブラウザでは、戻り値を返すと React が後始末の関数として呼んで落ちる
+  useLayoutEffect(() => {
+    lineRef.current?.scrollIntoView({ block: "center" });
+  }, [target]);
 
   return (
     <div className="code">
