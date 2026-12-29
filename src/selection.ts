@@ -14,3 +14,20 @@ export function containSelection() {
     sel.extend(root, before ? 0 : root.childNodes.length);
   });
 }
+
+// ドラッグ中に Cmd+Tab などで別のアプリへ移ると mouseup が届かず、xterm はボタンが離れていても選択を伸ばし続ける。
+// blur で終わらせると、その後のクリックで mouseup が届かなかったときに止められないため、実際のボタンの状態を見る
+export function releaseLostMouse() {
+  let pressed = false;
+  window.addEventListener("mousedown", () => (pressed = true), true);
+  window.addEventListener("mouseup", () => (pressed = false), true);
+  window.addEventListener(
+    "mousemove",
+    (e) => {
+      if (!pressed || e.buttons !== 0) return;
+      pressed = false;
+      document.dispatchEvent(new MouseEvent("mouseup", e));
+    },
+    true,
+  );
+}
