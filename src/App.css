@@ -127,8 +127,7 @@ body,
   position: relative;
   flex: 1 1 0;
   min-width: 280px;
-  /* サイドバー（320px）と、claude 側が読める最低限の 320px を残す */
-  max-width: calc(100% - 640px);
+  box-sizing: border-box;
   display: flex;
   flex-direction: column;
   border-left: 1px solid var(--line);
@@ -140,21 +139,23 @@ body,
 .explainer[data-color="2"] { --group: var(--group-3); }
 .explainer[data-color="3"] { --group: var(--group-4); }
 
-.explainer-resize {
+.pane-resize {
   position: absolute;
   top: 0;
   bottom: 0;
-  left: -4px;
   z-index: 1;
   width: 8px;
   cursor: col-resize;
   touch-action: none;
 }
 
-.explainer-resize:hover,
-.explainer-resize:focus-visible {
+.explainer > .pane-resize { left: -4px; }
+.sidebar > .pane-resize { right: -4px; }
+
+.pane-resize:hover,
+.pane-resize:focus-visible {
   outline: none;
-  background: linear-gradient(90deg, transparent 3px, var(--group) 3px 5px, transparent 5px);
+  background: linear-gradient(90deg, transparent 3px, var(--group, var(--line-strong)) 3px 5px, transparent 5px);
 }
 
 .pane-tabs {
@@ -401,8 +402,7 @@ body,
   border: none;
 }
 
-.explainer[data-resizing="true"] .explainer-frame,
-.explainer[data-resizing="true"] .markdown-frame {
+.app-body:has([data-resizing="true"]) iframe {
   pointer-events: none;
 }
 
@@ -454,15 +454,26 @@ body,
 }
 
 .sidebar {
+  position: relative;
   width: 320px;
+  min-width: 240px;
+  /* claude 側の 320px と図解ペインの 280px を残す。既定の幅は狭いウィンドウでも保つ */
+  max-width: max(320px, calc(100% - 600px));
   flex-shrink: 0;
   box-sizing: border-box;
+  display: flex;
+  background: var(--bg-sidebar);
+  border-right: 1px solid var(--line);
+}
+
+/* .sidebar 自身をスクロールさせると、境界線をまたぐ .pane-resize の外側半分が切れる */
+.sidebar-scroll {
+  flex: 1;
+  min-width: 0;
   padding: 0 8px;
   display: flex;
   flex-direction: column;
   overflow-y: auto;
-  background: var(--bg-sidebar);
-  border-right: 1px solid var(--line);
 }
 
 .sidebar-tabs {
@@ -1164,7 +1175,8 @@ body,
 .main {
   /* 図解ペイン（flex: 1）と並んだとき、黄金比で claude 側を広く取る */
   flex: 1.618 1 0;
-  min-width: 0;
+  /* 読める最低限の 320px を残す。狭いウィンドウでは、サイドバーと図解ペインが画面に収まるよう譲る */
+  min-width: clamp(0px, calc(100% - 600px), 320px);
   display: flex;
   flex-direction: column;
   overflow: hidden;

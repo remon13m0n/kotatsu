@@ -2,12 +2,13 @@ import { LogicalPosition } from "@tauri-apps/api/dpi";
 import { Menu } from "@tauri-apps/api/menu";
 import { message } from "@tauri-apps/plugin-dialog";
 import { PLATFORM } from "../shortcuts";
-import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent, type SyntheticEvent } from "react";
+import { useEffect, useRef, useState, type SyntheticEvent } from "react";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { imageType } from "../files";
 import { readProjectImage } from "../ipc";
 import { inlineImages, renderMarkdown } from "../markdown";
 import { TextView } from "./TextView";
+import { usePaneWidth } from "./usePaneWidth";
 import type { FileView } from "../types";
 
 export type PaneTab = "zukai" | "file";
@@ -24,66 +25,29 @@ type Props = {
 
 export function ExplainerPane({ html, file, tab, color, onTab, onCloseFile, onClose }: Props) {
   // 触るまでは CSS の flex で claude 側と黄金比に分け、ウィンドウの大きさに追従させる
-  const [width, setWidth] = useState<number>();
-  const drag = useRef<{ x: number; width: number }>(null);
-  // iframe の上をカーソルが通ると pointermove が iframe 側に取られて止まるため、ドラッグ中は iframe に触らせない
-  const [resizing, setResizing] = useState(false);
+  const { width, resizing, handlers } = usePaneWidth("left");
   const [preview, setPreview] = useState(true);
   const shown = tab === "file" ? file : undefined;
   const reveal = file?.reveal;
   const revealLabel = PLATFORM === "mac" ? "Finder で表示" : "「ファイル」で表示";
   const markdown = shown !== undefined && isMarkdown(shown);
 
-  // pointer capture を取らないと、ドラッグ中にカーソルが xterm に入ったとき文字選択が始まってしまう。
-  // 終わりを pointerup で見ると、Cmd+Tab などで capture が外れたときにドラッグ中のまま残り、iframe に触れなくなる
-  function startResize(e: PointerEvent<HTMLDivElement>) {
-    e.preventDefault();
-    e.currentTarget.setPointerCapture(e.pointerId);
-    drag.current = { x: e.clientX, width: paneWidth(e.currentTarget) };
-    setResizing(true);
-  }
-
-  // 上限と下限は CSS の min-width と max-width に任せる。ウィンドウを縮めたときも、ブラウザが同じ範囲に収めてくれる
-  function resize(e: PointerEvent<HTMLDivElement>) {
-    if (drag.current) setWidth(drag.current.width + drag.current.x - e.clientX);
-  }
-
-  function endResize() {
-    drag.current = null;
-    setResizing(false);
-  }
-
-  function resizeByKey(e: KeyboardEvent<HTMLDivElement>) {
-    const step = e.key === "ArrowLeft" ? 20 : e.key === "ArrowRight" ? -20 : 0;
-    if (step === 0) return;
-    e.preventDefault();
-    // state の幅は CSS の範囲からはみ出していることがあるので、実際に表示されている幅から動かす
-    setWidth(paneWidth(e.currentTarget) + step);
-  }
-
-  function paneWidth(handle: HTMLElement): number {
-    return handle.parentElement?.getBoundingClientRect().width ?? 0;
-  }
-
   return (
     <aside
       className="explainer"
       data-color={color}
       aria-label="図解"
-      style={width === undefined ? undefined : { width, flex: "none" }}
+      style={width === undefined ? undefined : { width, flex: "0 1 auto" }}
       data-resizing={resizing}
     >
       <div
-        className="explainer-resize"
+        className="pane-resize"
         role="separator"
         aria-orientation="vertical"
         aria-label="図解の幅を変える"
         aria-valuenow={width}
         tabIndex={0}
-        onPointerDown={startResize}
-        onPointerMove={resize}
-        onLostPointerCapture={endResize}
-        onKeyDown={resizeByKey}
+        {...handlers}
       />
       <header className="explainer-bar">
         <div role="tablist" aria-label="右ペインの表示" className="pane-tabs">
