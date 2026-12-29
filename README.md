@@ -40,11 +40,14 @@
 | Cmd+Ctrl+E | Ctrl+Alt+E | 左サイドバーをファイルタブにする。ファイルタブで押すとワークスペースタブに戻る |
 | Cmd+, | Ctrl+Shift+, | ショートカットキーの一覧を開閉する（Esc でも閉じる） |
 | Cmd+Enter | Ctrl+Enter | Git のコミット |
-| Cmd+クリック | Ctrl+クリック | ターミナル内のファイルパスや URL を開く |
+| Cmd+クリック | Ctrl+クリック | ターミナル内のファイルパスや URL を開く。`a.ts:42` のように行番号が付いていれば、その行を出す |
+| Cmd+F | Ctrl+F | 右ペインのファイルや差分を検索する（Esc で閉じる） |
+| Cmd+G／Cmd+Shift+G | Enter／Shift+Enter | 次／前の一致へ移る。macOS でも検索欄では Enter／Shift+Enter が使える |
+| Ctrl+G | Ctrl+G | 右ペインのファイルの行へ移動する（差分では使えない） |
 | Shift+Enter | Shift+Enter | claude の入力欄で改行する |
 | Option+←／→ | Alt+←／→ | 単語単位でカーソルを動かす |
 
-Linux では Ctrl+N と Ctrl+W をシェル操作に使えるよう、アプリの新規・終了操作には Ctrl+Shift を使う。macOS 既定メニューの「ウインドウを閉じる」が Cmd+W を先に取ってしまうため、メニューからは外している。
+Linux では Ctrl+N と Ctrl+W をシェル操作に使えるよう、アプリの新規・終了操作には Ctrl+Shift を使う。同じ理由で、Ctrl+F と Ctrl+G はターミナルにフォーカスがある間は効かない。macOS 既定メニューの「ウインドウを閉じる」が Cmd+W を先に取ってしまうため、メニューからは外している。
 
 ## キャラクター
 
@@ -213,6 +216,7 @@ pnpm build-app:linux               # Linux: .deb と AppImage を src-tauri/targ
 - キャラクター定義は、ビルドしたマシン上のリポジトリの `characters/` を直接読む。ほかのマシンに配ると読めない。
 - CLI の起動に sh 系の書き方（`"$@"`）を使っているため、ログインシェルが fish だと CLI を起動できない。
 - 自分用ターミナルで `cd` した先の相対パスは、macOS の Cmd+クリックや Linux の Ctrl+クリックで開けない。相対パスはワークスペースのフォルダから探すため。
+- 右ペインの検索と行移動は、Markdown のプレビューと図解では使えない。Markdown は「プレビュー」をオフにすると使える。
 - PTY の出力にフロー制御がない。大量の出力が続くと、フロント側の描画が追いつかないことがある。
 - `open -a Kotatsu --args <dir>` で起動する場合、アプリがすでに起動していると引数が渡らない。
 - claude 本体は 1 プロセスあたり 300〜600MB 使う。これはアプリ側では制御できない。

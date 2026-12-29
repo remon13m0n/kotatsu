@@ -217,7 +217,62 @@ body,
   font: 12px/1.5 "Firge Console", monospace;
 }
 
+.text-view {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.find-bar {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 8px;
+  border-bottom: 1px solid var(--line);
+  background: var(--bg-bar);
+}
+
+.find-bar input {
+  flex: 1;
+  min-width: 0;
+  padding: 2px 6px;
+  border: 1px solid var(--line-strong);
+  border-radius: 4px;
+  background: var(--bg);
+  color: var(--fg);
+  font: inherit;
+}
+
+.find-bar button {
+  border: 0;
+  background: transparent;
+  color: var(--fg-muted);
+  font: inherit;
+  cursor: pointer;
+}
+
+.find-bar button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.find-count {
+  color: var(--fg-muted);
+  white-space: nowrap;
+}
+
+::highlight(find) {
+  background-color: color-mix(in srgb, var(--attention) 35%, transparent);
+}
+
+::highlight(find-current) {
+  background-color: var(--attention);
+  color: var(--bg);
+}
+
 .code {
+  position: relative;
   display: flex;
   align-items: flex-start;
 }
@@ -237,6 +292,17 @@ body,
   background: var(--bg);
   -webkit-user-select: none;
   user-select: none;
+}
+
+/* 位置は .code pre の上の余白（8px）と行の高さ（1.5em）に合わせる */
+.code-line {
+  position: absolute;
+  top: calc(8px + (var(--target-line) - 1) * 1.5em);
+  left: 0;
+  right: 0;
+  height: 1.5em;
+  background: color-mix(in srgb, var(--attention) 18%, transparent);
+  pointer-events: none;
 }
 
 .code-body {

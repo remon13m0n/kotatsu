@@ -1,4 +1,4 @@
-import { useMemo, type ReactNode } from "react";
+import { useLayoutEffect, useMemo, useRef, type CSSProperties, type ReactNode } from "react";
 import { common, createLowlight } from "lowlight";
 import type { RootContent } from "hast";
 import { isPrimaryModifier, PLATFORM } from "../shortcuts";
@@ -28,13 +28,16 @@ function render(nodes: RootContent[]): ReactNode[] {
   });
 }
 
-export function CodeView({ text, path }: { text: string; path: string }) {
+export function CodeView({ text, path, target }: { text: string; path: string; target?: { line: number } }) {
   const lang = languageOf(path);
   const body = useMemo(
     () => (lang && text.length <= MAX_CHARS ? render(lowlight.highlight(lang, text).children) : text),
     [text, lang],
   );
   const count = text.split("\n").length - (text.endsWith("\n") ? 1 : 0);
+  const line = target && Math.min(Math.max(target.line, 1), count);
+  const lineRef = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => lineRef.current?.scrollIntoView({ block: "center" }), [target]);
 
   return (
     <div className="code">
@@ -42,6 +45,7 @@ export function CodeView({ text, path }: { text: string; path: string }) {
       <pre className="code-gutter" aria-hidden="true">
         {Array.from({ length: count }, (_, i) => i + 1).join("\n")}
       </pre>
+      {line !== undefined && <div ref={lineRef} className="code-line" style={{ "--target-line": line } as CSSProperties} />}
       {/* WebView の主修飾キー+A はページ全体を選ぶので、選択範囲を本文に絞る */}
       <pre
         className="code-body"

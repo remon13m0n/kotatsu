@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { shortcutOf } from "./shortcuts.ts";
+import { findKeyOf, shortcutOf } from "./shortcuts.ts";
 
 const key = (key: string, mods: Partial<Record<"ctrlKey" | "metaKey" | "altKey" | "shiftKey", boolean>> = {}, code = "") => ({
   key,
@@ -61,4 +61,21 @@ test("Cmd+C や Cmd+Shift+W はアプリのショートカットにしない", (
 
 test("修飾キーなしの入力は素通しする", () => {
   assert.equal(shortcutOf(key("w")), undefined);
+});
+
+test("macOS では Cmd+F / Cmd+G / Cmd+Shift+G / Ctrl+G が検索・次・前・行移動になる", () => {
+  assert.equal(findKeyOf(key("f", { metaKey: true }), "mac"), "find");
+  assert.equal(findKeyOf(key("g", { metaKey: true }), "mac"), "next");
+  assert.equal(findKeyOf(key("G", { metaKey: true, shiftKey: true }), "mac"), "prev");
+  assert.equal(findKeyOf(key("g", { ctrlKey: true }), "mac"), "goto");
+});
+
+test("macOS の Ctrl+F と Cmd+Ctrl+G は検索のキーにならない", () => {
+  assert.equal(findKeyOf(key("f", { ctrlKey: true }), "mac"), undefined);
+  assert.equal(findKeyOf(key("g", { ctrlKey: true, metaKey: true }), "mac"), undefined);
+});
+
+test("Linux では Ctrl+F が検索、Ctrl+G が行移動になる", () => {
+  assert.equal(findKeyOf(key("f", { ctrlKey: true }), "linux"), "find");
+  assert.equal(findKeyOf(key("g", { ctrlKey: true }), "linux"), "goto");
 });

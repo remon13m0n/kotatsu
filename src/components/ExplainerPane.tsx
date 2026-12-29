@@ -7,8 +7,7 @@ import { openUrl } from "@tauri-apps/plugin-opener";
 import { imageType } from "../files";
 import { readProjectImage } from "../ipc";
 import { inlineImages, renderMarkdown } from "../markdown";
-import { CodeView } from "./CodeView";
-import { DiffView } from "./DiffView";
+import { TextView } from "./TextView";
 import type { FileView } from "../types";
 
 export type PaneTab = "zukai" | "file";
@@ -163,9 +162,8 @@ function FileBody({ file, preview }: { file: FileView; preview: boolean }) {
   if (file.text === undefined) return <p className="explainer-empty">読み込み中…</p>;
   if (file.text === "" && !file.diff) return <p className="explainer-empty">空のファイルです。</p>;
   if (preview) return <MarkdownPreview text={file.text} path={file.title} dir={file.imageRoot ?? file.dir} />;
-  if (file.diff) return <DiffView text={file.text} />;
-  if (imageType(file.title)) return <img className="image-view" src={file.text} alt={file.title} />;
-  return <CodeView text={file.text} path={file.title} />;
+  if (!file.diff && imageType(file.title)) return <img className="image-view" src={file.text} alt={file.title} />;
+  return <TextView text={file.text} path={file.title} diff={file.diff} />;
 }
 
 function MarkdownPreview({ text, path, dir }: { text: string; path: string; dir?: string | Promise<string> }) {

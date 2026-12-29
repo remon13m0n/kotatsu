@@ -30,6 +30,9 @@ export type ShortcutLabels = {
   cheatsheet: string;
   openLink: string;
   commit: string;
+  find: string;
+  findNext: string;
+  gotoLine: string;
 };
 
 export function shortcutLabelsFor(platform: ShortcutPlatform): ShortcutLabels {
@@ -48,6 +51,9 @@ export function shortcutLabelsFor(platform: ShortcutPlatform): ShortcutLabels {
     cheatsheet: platform === "mac" ? "Cmd+," : "Ctrl+Shift+,",
     openLink: platform === "mac" ? "Cmd+クリック" : "Ctrl+クリック",
     commit: `${primary}+Enter`,
+    find: `${primary}+F`,
+    findNext: platform === "mac" ? "Cmd+G / Cmd+Shift+G" : "Enter / Shift+Enter",
+    gotoLine: "Ctrl+G",
   };
 }
 
@@ -67,6 +73,9 @@ export function shortcutCheatsheet(platform: ShortcutPlatform): [keys: string, a
     [labels.cheatsheet, "この一覧を開閉"],
     [labels.commit, "Git のコミット"],
     [labels.openLink, "ファイルパスや URL を開く"],
+    [labels.find, "右ペインのファイルや差分を検索"],
+    [labels.findNext, "次 / 前の一致へ"],
+    [labels.gotoLine, "右ペインのファイルの行へ移動"],
   ];
 }
 
@@ -79,6 +88,24 @@ export function isPrimaryModifier(e: PrimaryModifier, platform: ShortcutPlatform
 
 export function shortcutOf(e: Keys, platform: ShortcutPlatform = "mac"): Shortcut | undefined {
   return platform === "mac" ? macShortcutOf(e) : linuxShortcutOf(e);
+}
+
+// WebKit は変換を確定する Enter で isComposing が false になるので、keyCode も見る
+export function isImeKey(e: Pick<KeyboardEvent, "isComposing" | "keyCode">): boolean {
+  return e.isComposing || e.keyCode === 229;
+}
+
+export type FindKey = "find" | "next" | "prev" | "goto";
+
+// shortcutOf に混ぜると、ターミナルがこのキーを中のプログラムへ渡さなくなる
+export function findKeyOf(e: Keys, platform: ShortcutPlatform): FindKey | undefined {
+  if (e.altKey) return undefined;
+  const key = e.key.toLowerCase();
+  if (key === "g" && e.ctrlKey && !e.metaKey && !e.shiftKey) return "goto";
+  if (!isPrimaryModifier(e, platform)) return undefined;
+  if (key === "f" && !e.shiftKey) return "find";
+  if (key === "g" && platform === "mac") return e.shiftKey ? "prev" : "next";
+  return undefined;
 }
 
 function macShortcutOf(e: Keys): Shortcut | undefined {
