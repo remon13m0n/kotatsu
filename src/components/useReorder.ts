@@ -1,4 +1,4 @@
-import { useRef, useState, type DragEvent, type MouseEvent, type PointerEvent } from "react";
+import { useEffect, useRef, useState, type DragEvent, type MouseEvent, type PointerEvent } from "react";
 
 const DRAG_STARTS_AT_PX = 5;
 
@@ -15,6 +15,19 @@ export function useReorder(onMove: (list: string | null, from: number, to: numbe
   const moved = useRef(false);
   const [drop, setDrop] = useState<Drop>();
 
+  function end() {
+    startY.current = null;
+    setDrop(undefined);
+    // 離した場所によっては click が届かず、止める印を残すと次の Enter での操作まで無視してしまう
+    setTimeout(() => (moved.current = false));
+  }
+
+  // つかんでいる行が消えると lostpointercapture は行ではなく document に届くので、行の onLostPointerCapture では拾えない
+  useEffect(() => {
+    document.addEventListener("lostpointercapture", end);
+    return () => document.removeEventListener("lostpointercapture", end);
+  }, []);
+
   const handlers = (list: string | null) => ({
     onPointerDown(e: PointerEvent<HTMLElement>) {
       if (e.button !== 0) return;
@@ -28,6 +41,8 @@ export function useReorder(onMove: (list: string | null, from: number, to: numbe
     },
     onPointerMove(e: PointerEvent<HTMLElement>) {
       if (startY.current === null) return;
+      // ネイティブのメニューが開くと、ボタンを離したことが届かない
+      if (e.buttons === 0) return end();
       if (!moved.current && Math.abs(e.clientY - startY.current) < DRAG_STARTS_AT_PX) return;
       moved.current = true;
       const { from, to } = locate(e.currentTarget, e.clientY);
@@ -38,14 +53,9 @@ export function useReorder(onMove: (list: string | null, from: number, to: numbe
       const { from, to } = locate(e.currentTarget, e.clientY);
       if (!staysPut(from, to)) onMove(list, from, to);
     },
-    onLostPointerCapture() {
-      startY.current = null;
-      setDrop(undefined);
-    },
     // ドラッグの終わりにも click が届くので、並べ替えただけで選択や折りたたみが起きないよう止める
     onClickCapture(e: MouseEvent<HTMLElement>) {
       if (moved.current) e.stopPropagation();
-      moved.current = false;
     },
   });
 
